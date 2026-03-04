@@ -15,3 +15,8 @@ npm-debug.log*
 
 # Netlify
 .netlify/
+
+# Arquivos internos do projeto
+.claude/
+docs/
+comparador-b3.html
