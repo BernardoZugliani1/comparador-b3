@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git --version)",
+      "Bash(gh --version)",
+      "Bash(node --version)",
+      "Bash(npm --version)",
+      "Bash(netlify --version)",
+      "Bash(gh auth status)",
+      "Bash(curl --version)",
+      "Bash(powershell -Command \"Test-NetConnection -ComputerName google.com -Port 443 -InformationLevel Quiet\")",
+      "Bash(git config --global credential.helper)",
+      "Bash(git config --list)",
+      "Bash(cmd.exe /c \"gh auth status\")",
+      "Bash(ssh-keygen -t ed25519 -C \"comparador-b3-deploy\" -f ~/.ssh/github_b3 -N \"\")",
+      "Bash(git config --global user.name \"BernardoZugliani1\")",
+      "Bash(git config --global user.email \"BernardoZugliani1@users.noreply.github.com\")",
+      "Bash(git init)",
+      "Bash(git add .)",
+      "Bash(git commit -m \"Comparador B3 — deploy inicial\")"
+    ]
+  }
+}

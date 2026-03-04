@@ -1,0 +1,19 @@
+{
+  "name": "Comparador B3 — Análise de Ações",
+  "short_name": "Comparador B3",
+  "description": "Análise e comparação histórica de ações da B3 — dividendos, backtest e screener.",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#070d1a",
+  "theme_color": "#070d1a",
+  "orientation": "any",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ],
+  "categories": ["finance", "utilities"],
+  "shortcuts": [
+    { "name": "Comparativo", "url": "/index.html#compare", "description": "Comparativo de grupos" },
+    { "name": "Carteira",    "url": "/index.html#portfolio", "description": "Carteira e backtest" },
+    { "name": "Screener",   "url": "/index.html#screener", "description": "Ranking de ativos" }
+  ]
+}

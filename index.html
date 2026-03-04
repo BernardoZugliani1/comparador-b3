@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Comparador B3 — Análise de Ações</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#070d1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Análise histórica de ações da B3 — dividendos, backtest, DCA e screener.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- LOADING OVERLAY -->
+<div id="loadingOv">
+  <div class="lcard">
+    <div class="licon"><span class="spin">⚙️</span></div>
+    <h2>Carregando dados do mercado...</h2>
+    <p id="loadDesc">Buscando histórico de ações + ETFs. Dados cacheados por 24h após o primeiro carregamento.</p>
+    <div class="ptrack"><div class="pfill" id="pfill"></div></div>
+    <div class="pmeta"><span id="ptxt">0 ativos</span><span id="ppct">0%</span></div>
+    <div class="pticks" id="pticks"></div>
+  </div>
+</div>
+
+<!-- ERROR OVERLAY -->
+<div id="errorOv" style="display:none;position:fixed;inset:0;z-index:9998;background:var(--bg);align-items:center;justify-content:center">
+  <div class="ecard">
+    <div style="font-size:2.5rem;margin-bottom:14px">⚠️</div>
+    <h2>Falha ao carregar dados</h2>
+    <p id="eMsg">Não foi possível carregar os dados. Verifique sua conexão e tente novamente.</p>
+    <button class="ebtn" onclick="location.reload()">🔄 Tentar novamente</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- MAIN APP -->
+<div class="wrap" id="app" style="display:none">
+
+  <header>
+    <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="Alternar tema">🌙</button>
+    <h1>Análise de Ações B3</h1>
+    <p><strong>Renda B3</strong> vs <strong>Crescimento B3</strong> — comparativo histórico de rentabilidade, dividendos e risco. Referência auxiliar: Unforgettable 7 (BofA 2026).</p>
+    <button class="vault-btn" onclick="showVaultModal()" title="Gerar vault offline com todos os tickers">📦 Vault Offline</button>
+    <div id="offlineBanner" class="offline-banner" style="display:none">
+      <span class="offline-dot"></span>
+      <span id="offlineBadgeTxt">Modo offline</span>
+    </div>
+  </header>
+
+  <!-- TAB NAVIGATION -->
+  <nav class="tab-nav">
+    <button class="tab-btn active" data-tab="compare"   onclick="showTab('compare')">📊 Comparativo</button>
+    <button class="tab-btn"        data-tab="portfolio" onclick="showTab('portfolio')">💼 Carteira &amp; Backtest</button>
+    <button class="tab-btn"        data-tab="assets"    onclick="showTab('assets')">🔍 Explorar Ativos</button>
+    <button class="tab-btn"        data-tab="screener"  onclick="showTab('screener')">🏆 Screener</button>
+  </nav>
+
+  <!-- ══════════════════════════════════════════════════ -->
+  <!-- TAB 1: COMPARATIVO                                -->
+  <!-- ══════════════════════════════════════════════════ -->
+  <div class="tab-content active" id="tab-compare">
+
+    <div class="pbar">
+      <button class="pbtn" data-p="5">5 Anos</button>
+      <button class="pbtn" data-p="10">10 Anos</button>
+      <button class="pbtn active" data-p="15">15 Anos</button>
+    </div>
+
+    <!-- Benchmark selectors -->
+    <div class="bench-row">
+      <span>Benchmarks:</span>
+      <label class="bench-label">
+        <input type="checkbox" id="bCDI" checked onchange="onBenchChange()">
+        <span class="bl-dot" style="background:#3b82f6"></span> CDI/Selic
+      </label>
+      <label class="bench-label">
+        <input type="checkbox" id="bIPCA" onchange="onBenchChange()">
+        <span class="bl-dot" style="background:#ef4444"></span> IPCA
+      </label>
+      <label class="bench-label">
+        <input type="checkbox" id="bIVVB" onchange="onBenchChange()">
+        <span class="bl-dot" style="background:#06b6d4"></span> IVVB11 (S&amp;P500)
+      </label>
+      <label class="bench-label">
+        <input type="checkbox" id="bSMAL" onchange="onBenchChange()">
+        <span class="bl-dot" style="background:#f97316"></span> SMAL11
+      </label>
+      <label class="bench-label">
+        <input type="checkbox" id="bUNF7" onchange="onBenchChange()">
+        <span class="bl-dot" style="background:#ec4899"></span> Unforget. 7
+      </label>
+    </div>
+
+    <div class="sgrid" id="sgrid"></div>
+
+    <div class="crow c2">
+      <div class="ccard">
+        <div class="chead">
+          <div>
+            <div class="ctitle">Evolução do Patrimônio</div>
+            <div class="csub">R$ 10.000 investidos — retorno total com dividendos reinvestidos</div>
+          </div>
+          <div class="cbadges">
+            <span class="bage g">Renda B3</span>
+            <span class="bage a">Crescimento B3</span>
+            <span class="bage b">CDI</span>
+            <span class="bage p">BOVA11</span>
+            <button class="icon-btn" id="eventsBtn" onclick="toggleEvents()" title="Marcar eventos históricos">📍 Eventos</button>
+          </div>
+        </div>
+        <div class="cbox" style="height:320px"><canvas id="cumChart"></canvas></div>
+        <div class="leg" id="cumLeg"></div>
+      </div>
+      <div class="ccard">
+        <div class="chead">
+          <div><div class="ctitle">Retorno Anual (%)</div><div class="csub">Média do grupo por ano — preços ajustados</div></div>
+          <div class="cbadges"><span class="bage g">Renda B3</span><span class="bage a">Crescimento B3</span></div>
+        </div>
+        <div class="cbox" style="height:320px"><canvas id="annChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="crow c3">
+      <div class="ccard">
+        <div class="chead"><div><div class="ctitle">Dividend Yield Anual</div><div class="csub">Média anual de proventos pagos por grupo</div></div></div>
+        <div class="cbox" style="height:240px"><canvas id="dyChart"></canvas></div>
+      </div>
+      <div class="ccard">
+        <div class="chead"><div><div class="ctitle">Radar de Qualidade</div><div class="csub">Perfil comparado de atributos por categoria</div></div></div>
+        <div class="cbox" style="height:240px"><canvas id="radarChart"></canvas></div>
+      </div>
+      <div class="ccard">
+        <div class="chead"><div><div class="ctitle">Distribuição de Retornos</div><div class="csub">Frequência dos retornos anuais por faixa</div></div></div>
+        <div class="cbox" style="height:240px"><canvas id="distChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="crow c22">
+      <div class="ccard">
+        <div class="chead">
+          <div><div class="ctitle">Risco vs Retorno por Ação</div><div class="csub">Volatilidade anualizada × retorno total acumulado</div></div>
+          <div class="cbadges"><span class="bage g">Renda B3</span><span class="bage a">Crescimento B3</span><span class="bage" style="background:rgba(236,72,153,.15);color:#ec4899;border-color:rgba(236,72,153,.3)">Unforget. 7</span></div>
+        </div>
+        <div class="cbox" style="height:290px"><canvas id="scatterChart"></canvas></div>
+      </div>
+      <div class="ccard">
+        <div class="chead"><div><div class="ctitle">Renda B3 — Distribuição Setorial</div><div class="csub">Composição setorial da carteira de Renda B3</div></div></div>
+        <div class="cbox" style="height:290px"><canvas id="donutChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Correlation Heatmap -->
+    <div class="ccard" style="margin-bottom:18px">
+      <div class="chead">
+        <div><div class="ctitle">Heatmap de Correlação</div><div class="csub">Correlação de Pearson entre retornos mensais dos ativos (período completo)</div></div>
+      </div>
+      <div id="corrTable" style="overflow-x:auto"></div>
+    </div>
+
+    <div class="tsec">
+      <h2 class="stitle">Métricas Comparativas</h2>
+      <div class="twrap">
+        <table>
+          <thead><tr>
+            <th style="min-width:180px">Métrica</th>
+            <th class="tc">🟢 Renda B3</th>
+            <th class="tc">🟡 Crescimento B3</th>
+            <th class="tc">🔵 CDI (Ref.)</th>
+            <th>Vencedor</th>
+          </tr></thead>
+          <tbody id="metricsTb"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tsec">
+      <h2 class="stitle">Desempenho Individual das Ações</h2>
+      <div class="twrap sc">
+        <table>
+          <thead><tr>
+            <th>Ticker</th><th>Tipo</th><th>Setor</th>
+            <th class="tc">Retorno Total<br><small style="font-weight:400;opacity:.7">Total Return</small></th>
+            <th class="tc">Retorno Real<br><small style="font-weight:400;opacity:.7">Acima IPCA</small></th>
+            <th class="tc">DY Médio/a</th>
+            <th class="tc">Volatilidade</th><th class="tc">Beta</th>
+            <th class="tc">Sharpe</th><th class="tc">Max Drawdown</th>
+          </tr></thead>
+          <tbody id="stocksTb"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /tab-compare -->
+
+  <!-- ══════════════════════════════════════════════════ -->
+  <!-- TAB 2: CARTEIRA & BACKTEST                        -->
+  <!-- ══════════════════════════════════════════════════ -->
+  <div class="tab-content" id="tab-portfolio">
+
+    <div class="section-label">Composição da Carteira</div>
+    <p style="color:var(--txt2);font-size:.88rem;margin-bottom:18px">
+      Selecione os ativos e defina os pesos (%). Clique em <strong style="color:var(--txt)">Normalizar</strong> para distribuir igualmente.
+    </p>
+
+    <div class="builder-grid" id="builderGrid"></div>
+
+    <div class="bt-footer">
+      <div class="wt-total">
+        Total: <span class="wt-val" id="wtVal">0%</span>
+        <span id="wtHint" style="font-size:.78rem;color:var(--txt3);margin-left:8px"></span>
+      </div>
+      <button class="btn-secondary" onclick="normalizeWeights()">⚖️ Normalizar pesos</button>
+      <div style="display:flex;gap:6px;align-items:center">
+        <span style="font-size:.78rem;color:var(--txt3)">Período:</span>
+        <button class="pbtn active" data-bp="5"  onclick="setBtPeriod(5,this)">5a</button>
+        <button class="pbtn"        data-bp="10" onclick="setBtPeriod(10,this)">10a</button>
+        <button class="pbtn"        data-bp="15" onclick="setBtPeriod(15,this)">15a</button>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <span style="font-size:.78rem;color:var(--txt3)">Rebalancear:</span>
+        <select class="rebal-select" id="rebalFreq">
+          <option value="none">Buy &amp; Hold</option>
+          <option value="annual">Anual</option>
+          <option value="semi">Semestral</option>
+          <option value="quarterly">Trimestral</option>
+        </select>
+      </div>
+      <button class="btn-primary" onclick="runBacktest()">▶ Rodar Backtest</button>
+      <button class="btn-secondary" onclick="exportPortfolioUrl()" title="Copiar URL da carteira">🔗 Compartilhar</button>
+    </div>
+
+    <div id="bt-empty" class="bt-empty">
+      <div style="font-size:2.5rem;opacity:.3">💼</div>
+      <p style="margin-top:10px">Selecione ativos e clique em <strong>Rodar Backtest</strong> para ver os resultados.</p>
+    </div>
+
+    <div id="bt-output" style="display:none">
+      <div class="section-label" style="margin-top:10px">Resultados do Backtest</div>
+      <div class="sgrid" id="bt-metrics" style="margin-bottom:22px"></div>
+      <div class="crow c22" style="margin-bottom:18px">
+        <div class="ccard">
+          <div class="chead">
+            <div><div class="ctitle">Evolução do Patrimônio</div><div class="csub">R$ 10.000 investidos — carteira vs benchmarks</div></div>
+            <div class="cbadges"><span class="bage b">Carteira</span><span class="bage p">BOVA11</span></div>
+          </div>
+          <div class="cbox" style="height:300px"><canvas id="btCumChart"></canvas></div>
+          <div class="leg" id="btCumLeg"></div>
+        </div>
+        <div class="ccard">
+          <div class="chead"><div><div class="ctitle">Composição da Carteira</div><div class="csub">Pesos normalizados utilizados no backtest</div></div></div>
+          <div class="cbox" style="height:300px"><canvas id="btDonutChart"></canvas></div>
+        </div>
+      </div>
+      <div class="crow c22">
+        <div class="ccard">
+          <div class="chead"><div><div class="ctitle">Retorno Anual da Carteira</div><div class="csub">Comparativo anual com BOVA11</div></div></div>
+          <div class="cbox" style="height:260px"><canvas id="btAnnChart"></canvas></div>
+        </div>
+        <div class="ccard">
+          <div class="chead"><div><div class="ctitle">Drawdown</div><div class="csub">Queda acumulada em relação ao pico histórico</div></div></div>
+          <div class="cbox" style="height:260px"><canvas id="btDdChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- DCA SECTION -->
+      <div class="section-label" style="margin-top:28px">Simulador DCA — Aporte Mensal</div>
+      <p style="color:var(--txt2);font-size:.85rem;margin-bottom:18px">
+        Simula aportes mensais fixos na mesma carteira do backtest. Compara DCA com investimento único (lump sum).
+      </p>
+      <div class="bt-footer" style="margin-bottom:16px">
+        <div class="dca-input-row">
+          <div class="dca-field">
+            <label>Aporte Mensal (R$)</label>
+            <input type="number" id="dcaAmt" value="1000" min="100" step="100">
+          </div>
+          <div class="dca-field">
+            <label>Período</label>
+            <select id="dcaYears">
+              <option value="5">5 anos</option>
+              <option value="10" selected>10 anos</option>
+              <option value="15">15 anos</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn-primary" onclick="runDCA()">▶ Calcular DCA</button>
+      </div>
+      <div id="dca-output" style="display:none">
+        <div class="sgrid" id="dca-metrics" style="margin-bottom:18px"></div>
+        <div class="ccard" style="margin-bottom:18px">
+          <div class="chead"><div><div class="ctitle">DCA vs Lump Sum</div><div class="csub">Evolução patrimonial — aporte mensal vs único</div></div></div>
+          <div class="cbox" style="height:280px"><canvas id="dcaChart"></canvas></div>
+          <div class="leg" id="dcaLeg"></div>
+        </div>
+      </div>
+
+      <!-- MULTI-PORTFOLIO -->
+      <div class="section-label" style="margin-top:28px">Salvar &amp; Comparar Carteiras</div>
+      <div class="bt-footer" style="margin-bottom:16px">
+        <span style="font-size:.85rem;color:var(--txt2)">Salvar carteira atual como:</span>
+        <div class="portfolio-save-row">
+          <button class="portfolio-pill" id="pill-A" onclick="savePortfolio('A')">Carteira A</button>
+          <button class="portfolio-pill" id="pill-B" onclick="savePortfolio('B')">Carteira B</button>
+          <button class="portfolio-pill" id="pill-C" onclick="savePortfolio('C')">Carteira C</button>
+        </div>
+        <button class="btn-secondary" onclick="runMultiBacktest()">⚖️ Comparar Carteiras</button>
+      </div>
+      <div id="multi-output" style="display:none">
+        <div class="ccard" style="margin-bottom:18px">
+          <div class="chead"><div><div class="ctitle">Comparação de Carteiras</div><div class="csub">Evolução patrimonial — R$ 10.000 investidos</div></div></div>
+          <div class="cbox" style="height:320px"><canvas id="multiChart"></canvas></div>
+          <div class="leg" id="multiLeg"></div>
+        </div>
+        <div class="twrap sc" id="multi-table" style="margin-bottom:18px"></div>
+      </div>
+    </div><!-- /bt-output -->
+
+  </div><!-- /tab-portfolio -->
+
+  <!-- ══════════════════════════════════════════════════ -->
+  <!-- TAB 3: EXPLORAR ATIVOS                            -->
+  <!-- ══════════════════════════════════════════════════ -->
+  <div class="tab-content" id="tab-assets">
+
+    <p style="color:var(--txt2);font-size:.88rem;margin-bottom:16px">
+      Busque qualquer ativo da B3 e adicione até <strong style="color:var(--txt)">8 ativos</strong> para comparar lado a lado.
+      O banco de dados cobre <strong style="color:var(--txt)">mais de 180 tickers</strong> pré-cadastrados.
+    </p>
+
+    <div class="ae-row">
+      <div class="ae-suggest">
+        <input class="ae-input" id="aeInput" type="text" placeholder="Buscar ativo... (ex: PETR4, WEGE3, MXRF11)"
+          autocomplete="off" oninput="aeFilter()" onkeydown="aeKey(event)" onfocus="aeFilter()"
+          onblur="setTimeout(()=>hideAeDropdown(),200)">
+        <div class="ae-dropdown" id="aeDropdown"></div>
+      </div>
+      <button class="btn-primary" onclick="aeAddFromInput()">+ Adicionar</button>
+      <span class="ae-loading" id="ae-loading">Carregando...</span>
+    </div>
+
+    <div class="ae-tags" id="ae-tags"></div>
+
+    <div id="ae-empty" class="ae-empty">
+      <div style="font-size:3rem;opacity:.2">🔍</div>
+      <p>Adicione ativos acima para visualizar os gráficos de desempenho.</p>
+    </div>
+
+    <div id="ae-output" style="display:none">
+      <div class="ae-period-row">
+        <span>Período:</span>
+        <button class="pbtn" data-ap="5" onclick="setAePeriod(5,this)">5 Anos</button>
+        <button class="pbtn" data-ap="10" onclick="setAePeriod(10,this)">10 Anos</button>
+        <button class="pbtn active" data-ap="15" onclick="setAePeriod(15,this)">15 Anos</button>
+      </div>
+      <div class="ccard" style="margin-bottom:18px">
+        <div class="chead"><div><div class="ctitle">Evolução Patrimonial (Base R$ 10.000)</div><div class="csub">Retorno total acumulado — dividendos reinvestidos</div></div></div>
+        <div class="cbox" style="height:340px"><canvas id="aeCumChart"></canvas></div>
+        <div class="leg" id="aeCumLeg"></div>
+      </div>
+      <div class="crow c22" style="margin-bottom:18px">
+        <div class="ccard">
+          <div class="chead"><div><div class="ctitle">Retorno Anual (%)</div><div class="csub">Retorno de cada ativo por ano do período</div></div></div>
+          <div class="cbox" style="height:280px"><canvas id="aeAnnChart"></canvas></div>
+        </div>
+        <div class="ccard">
+          <div class="chead"><div><div class="ctitle">Dividend Yield Anual</div><div class="csub">Proventos pagos em relação ao preço de fechamento</div></div></div>
+          <div class="cbox" style="height:280px"><canvas id="aeDyChart"></canvas></div>
+        </div>
+      </div>
+      <div class="tsec">
+        <h2 class="stitle">Métricas por Ativo</h2>
+        <div class="twrap sc" id="ae-table"></div>
+      </div>
+    </div>
+
+  </div><!-- /tab-assets -->
+
+  <!-- ══════════════════════════════════════════════════ -->
+  <!-- TAB 4: SCREENER                                   -->
+  <!-- ══════════════════════════════════════════════════ -->
+  <div class="tab-content" id="tab-screener">
+
+    <div class="screener-hint">
+      ⚡ O screener classifica apenas ativos <strong>já carregados</strong> no mapa de dados.
+      Inicialmente inclui os <strong>~20 ativos principais</strong>. Explore ativos no
+      <a href="#" onclick="showTab('assets');return false" style="color:var(--cyan)">Tab Explorar</a>
+      para ampliar o ranking.
+    </div>
+
+    <div class="screener-filters">
+      <div class="sc-field">
+        <label>Setor</label>
+        <select id="scSector" onchange="filterScreener()">
+          <option value="">Todos</option>
+        </select>
+      </div>
+      <div class="sc-field">
+        <label>Tipo</label>
+        <select id="scType" onchange="filterScreener()">
+          <option value="">Todos</option>
+          <option value="div">Dividendos</option>
+          <option value="grw">Crescimento</option>
+          <option value="fii">FII</option>
+          <option value="etf">ETF/Índice</option>
+        </select>
+      </div>
+      <div class="sc-field">
+        <label>DY mín (%)</label>
+        <input type="number" id="scDY" value="0" min="0" max="30" step="0.5" oninput="filterScreener()">
+      </div>
+      <div class="sc-field">
+        <label>Sharpe mín</label>
+        <input type="number" id="scSharpe" value="-5" min="-5" max="10" step="0.1" oninput="filterScreener()">
+      </div>
+      <div class="sc-field">
+        <label>Vol. máx (%)</label>
+        <input type="number" id="scVol" value="200" min="0" max="200" step="5" oninput="filterScreener()">
+      </div>
+      <div class="sc-field">
+        <label>MaxDD máx (%)</label>
+        <input type="number" id="scDD" value="100" min="0" max="100" step="5" oninput="filterScreener()">
+      </div>
+      <button class="btn-primary" onclick="renderScreener()" style="align-self:flex-end">🔄 Atualizar</button>
+    </div>
+
+    <div id="sc-empty" class="ae-empty">
+      <div style="font-size:3rem;opacity:.2">🏆</div>
+      <p>Clique em <strong>Atualizar</strong> para gerar o ranking.</p>
+    </div>
+
+    <div id="sc-output" style="display:none">
+      <div class="twrap sc">
+        <table id="sc-table">
+          <thead>
+            <tr>
+              <th>Score</th>
+              <th class="sortable" onclick="sortScreener('ticker')">Ticker ↕</th>
+              <th>Tipo</th><th>Setor</th>
+              <th class="sortable tc" onclick="sortScreener('ret')">Retorno ↕</th>
+              <th class="sortable tc" onclick="sortScreener('cagr')">CAGR ↕</th>
+              <th class="sortable tc" onclick="sortScreener('dy')">DY Méd. ↕</th>
+              <th class="sortable tc" onclick="sortScreener('sharpe')">Sharpe ↕</th>
+              <th class="sortable tc" onclick="sortScreener('vol')">Vol. ↕</th>
+              <th class="sortable tc" onclick="sortScreener('dd')">MaxDD ↕</th>
+              <th class="tc">Ação</th>
+            </tr>
+          </thead>
+          <tbody id="sc-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /tab-screener -->
+
+  <footer>
+    <p>⚠️ Rentabilidade passada não garante resultados futuros. Material para fins informativos e educacionais.</p>
+    <p style="margin-top:4px">Dados: Yahoo Finance · CDI/Selic: Banco Central · IPCA: IBGE</p>
+  </footer>
+
+</div><!-- /wrap -->
+
+<!-- VAULT MODAL -->
+<div id="vaultModal" class="vault-modal-overlay" style="display:none" onclick="if(event.target===this)closeVaultModal()">
+  <div class="vault-modal">
+    <div class="vault-modal-header">
+      <div>
+        <div class="vault-modal-title">📦 Vault Offline</div>
+        <div class="vault-modal-sub" id="vaultMetaInfo">Nenhum vault gerado ainda.</div>
+      </div>
+      <button class="vault-close-btn" onclick="closeVaultModal()">✕</button>
+    </div>
+    <p class="vault-desc">Baixa e armazena dados de todos os <strong>135 tickers</strong> no seu dispositivo. Após gerado, o app funciona completamente offline — incluindo o <strong>Screener</strong>.</p>
+    <div class="vault-progress-wrap">
+      <div class="vault-ptrack"><div class="vault-pfill" id="vaultFill"></div></div>
+      <div class="vault-pmeta">
+        <span id="vaultStatusTxt">Pronto para gerar.</span>
+        <span id="vaultPct">0%</span>
+      </div>
+    </div>
+    <div class="vault-log" id="vaultLog"></div>
+    <div class="vault-actions">
+      <button class="btn-primary"   id="vaultGenBtn"    onclick="generateOfflineVault()">▶ Gerar Vault</button>
+      <button class="btn-secondary" id="vaultCancelBtn" onclick="VAULT_ABORT=true" disabled>⏹ Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

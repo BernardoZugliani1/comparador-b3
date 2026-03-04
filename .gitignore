@@ -1,0 +1,17 @@
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Node (se usar algum tooling local)
+node_modules/
+npm-debug.log*
+
+# Netlify
+.netlify/

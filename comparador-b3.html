@@ -1,0 +1,1506 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Análise de Ações B3 — Comparativo de Rentabilidade</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#070d1a;--card:rgba(13,19,35,0.92);--card2:rgba(22,32,54,0.65);
+  --border:rgba(82,108,200,0.14);--border2:rgba(82,108,200,0.24);
+  --txt:#e2e8f0;--txt2:#94a3b8;--txt3:#64748b;
+  --green:#22c55e;--gd:rgba(34,197,94,.13);
+  --amber:#f59e0b;--ad:rgba(245,158,11,.12);
+  --blue:#3b82f6;--bd:rgba(59,130,246,.12);
+  --purple:#a855f7;--pd:rgba(168,85,247,.12);
+  --red:#ef4444;--r:16px;
+}
+html{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif}
+body{background:var(--bg);color:var(--txt);min-height:100vh;
+  background-image:radial-gradient(ellipse at 15% 15%,rgba(59,130,246,.09) 0%,transparent 55%),
+    radial-gradient(ellipse at 85% 85%,rgba(168,85,247,.07) 0%,transparent 55%)}
+.wrap{max-width:1380px;margin:0 auto;padding:0 20px 60px}
+
+/* ── LOADING ── */
+#loadingOv{position:fixed;inset:0;z-index:9999;background:var(--bg);
+  display:flex;align-items:center;justify-content:center}
+.lcard{background:var(--card);border:1px solid var(--border2);border-radius:24px;
+  padding:40px 44px;max-width:480px;width:92%;text-align:center}
+.licon{font-size:2.8rem;margin-bottom:18px}
+.lcard h2{font-size:1.3rem;font-weight:700;margin-bottom:8px}
+.lcard p{font-size:.85rem;color:var(--txt2);margin-bottom:24px;line-height:1.6}
+.ptrack{height:6px;background:rgba(82,108,200,.15);border-radius:100px;overflow:hidden;margin-bottom:10px}
+.pfill{height:100%;background:linear-gradient(90deg,#3b82f6,#22c55e);border-radius:100px;transition:width .4s ease;width:0%}
+.pmeta{display:flex;justify-content:space-between;font-size:.75rem;color:var(--txt3);margin-bottom:18px}
+.pticks{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;max-height:200px;
+  overflow-y:auto;text-align:left;border-top:1px solid var(--border);padding-top:14px}
+.ptick{font-size:.75rem;color:var(--txt2);display:flex;align-items:center;gap:5px}
+.ptick.ok .dot{color:var(--green)}.ptick.fail .dot{color:var(--red)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin .8s linear infinite;display:inline-block}
+
+/* ── ERROR ── */
+#errorOv{position:fixed;inset:0;z-index:9998;background:var(--bg);
+  display:none;align-items:center;justify-content:center}
+.ecard{background:var(--card);border:1px solid var(--border2);border-radius:24px;
+  padding:40px 44px;max-width:440px;width:92%;text-align:center}
+.ecard h2{color:var(--red);margin-bottom:10px;font-size:1.2rem}
+.ecard p{color:var(--txt2);font-size:.88rem;margin-bottom:22px;line-height:1.6}
+.ebtn{padding:10px 24px;border-radius:100px;background:var(--blue);color:#fff;border:none;
+  cursor:pointer;font-size:.88rem;font-weight:600}
+
+/* ── HEADER ── */
+header{padding:44px 0 8px;text-align:center}
+header h1{font-size:clamp(1.9rem,4.5vw,3.2rem);font-weight:800;line-height:1.2;
+  background:linear-gradient(135deg,#e2e8f0 0%,#94a3b8 45%,#3b82f6 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:14px}
+header p{color:var(--txt2);font-size:1rem;max-width:580px;margin:0 auto;line-height:1.6}
+
+/* ── TAB NAV ── */
+.tab-nav{display:flex;gap:2px;margin:28px 0 0;border-bottom:1px solid var(--border);padding:0}
+.tab-btn{padding:11px 26px;border:none;background:transparent;color:var(--txt2);cursor:pointer;
+  font-size:.9rem;font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px;
+  transition:all .2s;letter-spacing:.01em;border-radius:8px 8px 0 0}
+.tab-btn:hover{color:var(--txt);background:rgba(82,108,200,.06)}
+.tab-btn.active{color:var(--blue);border-bottom-color:var(--blue);background:rgba(59,130,246,.06)}
+.tab-content{display:none;padding-top:28px}
+.tab-content.active{display:block}
+
+/* ── PERIOD BAR ── */
+.pbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
+.pbtn{padding:7px 20px;border-radius:100px;border:1px solid var(--border2);background:transparent;
+  color:var(--txt2);cursor:pointer;font-size:.84rem;font-weight:500;transition:all .2s}
+.pbtn:hover{border-color:var(--blue);color:var(--blue)}
+.pbtn.active{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 0 20px rgba(59,130,246,.3)}
+
+/* ── STAT CARDS ── */
+.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:16px;margin:0 0 22px}
+.scard{background:var(--card);border:1px solid var(--border);border-radius:var(--r);
+  padding:20px 22px;backdrop-filter:blur(14px);transition:transform .2s,box-shadow .2s;position:relative;overflow:hidden}
+.scard::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.scard:hover{transform:translateY(-3px);box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.scard.g::before{background:linear-gradient(90deg,var(--green),#16a34a)}
+.scard.a::before{background:linear-gradient(90deg,var(--amber),#d97706)}
+.scard.b::before{background:linear-gradient(90deg,var(--blue),#2563eb)}
+.scard.p::before{background:linear-gradient(90deg,var(--purple),#7c3aed)}
+.scard.r::before{background:linear-gradient(90deg,var(--red),#dc2626)}
+.slabel{font-size:.7rem;color:var(--txt3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px;font-weight:600}
+.sval{font-size:1.5rem;font-weight:700;line-height:1;margin-bottom:5px}
+.scard.g .sval{color:var(--green)}.scard.a .sval{color:var(--amber)}
+.scard.b .sval{color:var(--blue)}.scard.p .sval{color:var(--purple)}.scard.r .sval{color:var(--red)}
+.ssub{font-size:.74rem;color:var(--txt3);line-height:1.4}
+
+/* ── CHARTS ── */
+.crow{display:grid;gap:18px;margin-bottom:18px}
+.c2{grid-template-columns:1.55fr 1fr}.c3{grid-template-columns:1fr 1fr 1fr}.c22{grid-template-columns:1fr 1fr}
+@media(max-width:900px){.c2,.c3,.c22{grid-template-columns:1fr}}
+.ccard{background:var(--card);border:1px solid var(--border);border-radius:var(--r);
+  padding:22px 24px;backdrop-filter:blur(14px)}
+.chead{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px;gap:12px}
+.ctitle{font-size:.95rem;font-weight:700;color:var(--txt)}
+.csub{font-size:.73rem;color:var(--txt3);margin-top:3px}
+.cbadges{display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0}
+.bage{padding:3px 10px;border-radius:100px;font-size:.7rem;font-weight:700}
+.bage.g{background:var(--gd);color:var(--green)}.bage.a{background:var(--ad);color:var(--amber)}
+.bage.b{background:var(--bd);color:var(--blue)}.bage.p{background:var(--pd);color:var(--purple)}
+.cbox{position:relative}
+.leg{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}
+.litem{display:flex;align-items:center;gap:7px;font-size:.78rem;color:var(--txt2)}
+.ldot{width:12px;height:12px;border-radius:3px;flex-shrink:0}
+
+/* ── TABLES ── */
+.tsec{margin:22px 0}
+.stitle{font-size:1.1rem;font-weight:700;color:var(--txt);margin-bottom:14px;
+  display:flex;align-items:center;gap:12px}
+.stitle::after{content:'';flex:1;height:1px;background:var(--border)}
+.twrap{background:var(--card);border:1px solid var(--border);border-radius:var(--r);
+  overflow:hidden;backdrop-filter:blur(14px)}
+.twrap.sc{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.845rem}
+thead th{background:rgba(22,32,54,.8);padding:12px 16px;text-align:left;
+  font-weight:700;color:var(--txt3);font-size:.7rem;text-transform:uppercase;
+  letter-spacing:.06em;border-bottom:1px solid var(--border2);white-space:nowrap}
+tbody td{padding:12px 16px;border-bottom:1px solid rgba(82,108,200,.06);color:var(--txt);vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:rgba(59,130,246,.04)}
+.tc{text-align:center}.pos{color:var(--green);font-weight:700}
+.neg{color:var(--red);font-weight:700}.neu{color:var(--blue);font-weight:700}
+.ambc{color:var(--amber);font-weight:700}
+.mn{font-weight:700;color:var(--txt)}.md{font-size:.7rem;color:var(--txt3);margin-top:2px}
+
+/* ── PORTFOLIO BUILDER ── */
+.section-label{font-size:1rem;font-weight:700;color:var(--txt);margin:0 0 16px;
+  display:flex;align-items:center;gap:10px}
+.section-label::after{content:'';flex:1;height:1px;background:var(--border)}
+.builder-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-bottom:20px}
+.asset-toggle{display:flex;align-items:center;gap:10px;background:var(--card);
+  border:1px solid var(--border);border-radius:12px;padding:12px 14px;
+  transition:all .2s;user-select:none}
+.asset-toggle:hover{border-color:var(--border2)}
+.asset-toggle.selected{border-color:rgba(59,130,246,.5);background:rgba(59,130,246,.07)}
+.asset-toggle input[type=checkbox]{accent-color:var(--blue);width:15px;height:15px;flex-shrink:0;cursor:pointer}
+.at-info{flex:1;min-width:0;cursor:pointer}
+.at-tick{font-size:.95rem;font-weight:700;color:var(--txt)}
+.at-name{font-size:.7rem;color:var(--txt3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.at-weight{width:60px;text-align:right;background:rgba(82,108,200,.1);
+  border:1px solid var(--border2);border-radius:7px;color:var(--txt);
+  font-size:.85rem;padding:5px 8px;flex-shrink:0}
+.at-weight:focus{outline:none;border-color:var(--blue)}
+.at-weight:disabled{opacity:.35}
+.bt-footer{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:20px 0;
+  background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 18px}
+.wt-total{flex:1;font-size:.88rem;color:var(--txt2);min-width:120px}
+.wt-val{font-weight:700;font-size:1rem}
+.wt-val.ok{color:var(--green)}.wt-val.err{color:var(--red)}.wt-val.warn{color:var(--amber)}
+.btn-primary{padding:10px 26px;border-radius:100px;background:var(--blue);color:#fff;
+  border:none;cursor:pointer;font-size:.88rem;font-weight:700;
+  box-shadow:0 0 18px rgba(59,130,246,.3);transition:all .2s}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 4px 22px rgba(59,130,246,.4)}
+.btn-secondary{padding:10px 20px;border-radius:100px;background:transparent;
+  border:1px solid var(--border2);color:var(--txt2);cursor:pointer;font-size:.88rem;font-weight:600;transition:all .2s}
+.btn-secondary:hover{border-color:var(--blue);color:var(--blue)}
+.bt-empty{text-align:center;padding:60px 0;color:var(--txt3);font-size:.95rem}
+
+/* ── ASSET EXPLORER ── */
+.ae-row{display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+.ae-suggest{position:relative;flex:1;min-width:200px}
+.ae-input{width:100%;background:var(--card);border:1px solid var(--border2);
+  border-radius:10px;color:var(--txt);font-size:.9rem;padding:11px 16px;
+  outline:none;transition:border-color .2s}
+.ae-input:focus{border-color:var(--blue)}
+.ae-input::placeholder{color:var(--txt3)}
+.ae-dropdown{position:absolute;top:calc(100% + 4px);left:0;right:0;
+  background:rgba(10,16,32,.98);border:1px solid var(--border2);border-radius:10px;
+  z-index:100;max-height:240px;overflow-y:auto;display:none;
+  box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.ae-dropdown.show{display:block}
+.ae-opt{padding:10px 14px;cursor:pointer;font-size:.85rem;color:var(--txt2);
+  border-bottom:1px solid var(--border);transition:background .15s;display:flex;gap:10px;align-items:center}
+.ae-opt:hover{background:rgba(59,130,246,.12);color:var(--txt)}
+.ae-opt:last-child{border-bottom:none}
+.ae-opt .aticker{font-weight:700;color:var(--txt);min-width:58px}
+.ae-opt .aname{font-size:.78rem;color:var(--txt3)}
+.ae-tags{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;min-height:28px}
+.ae-tag{display:inline-flex;align-items:center;gap:6px;padding:5px 13px;border-radius:100px;
+  font-size:.78rem;font-weight:700;border:1px solid}
+.ae-tag .rm{cursor:pointer;opacity:.65;font-size:1rem;line-height:1;margin-left:2px;
+  border:none;background:none;color:inherit;padding:0}
+.ae-tag .rm:hover{opacity:1}
+.ae-loading{font-size:.8rem;color:var(--blue);padding:10px 0;display:none}
+.ae-empty{text-align:center;padding:70px 0;color:var(--txt3)}
+.ae-empty p{margin-top:8px;font-size:.9rem}
+.ae-period-row{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.ae-period-row span{font-size:.82rem;color:var(--txt3);font-weight:600}
+
+/* ── FOOTER ── */
+footer{text-align:center;padding:28px 0;color:var(--txt3);font-size:.78rem;
+  border-top:1px solid var(--border);margin-top:20px;line-height:2}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- LOADING OVERLAY -->
+<div id="loadingOv">
+  <div class="lcard">
+    <div class="licon"><span class="spin">⚙️</span></div>
+    <h2>Carregando dados do mercado...</h2>
+    <p>Buscando histórico de <strong>15 ações + BOVA11</strong>.<br>8 pagadoras de dividendos + Unforgettable 7 (BofA 2026).</p>
+    <div class="ptrack"><div class="pfill" id="pfill"></div></div>
+    <div class="pmeta"><span id="ptxt">0 de 14 ativos</span><span id="ppct">0%</span></div>
+    <div class="pticks" id="pticks"></div>
+  </div>
+</div>
+
+<!-- ERROR OVERLAY -->
+<div id="errorOv" style="display:none;position:fixed;inset:0;z-index:9998;background:var(--bg);align-items:center;justify-content:center">
+  <div class="ecard">
+    <div style="font-size:2.5rem;margin-bottom:14px">⚠️</div>
+    <h2>Falha ao carregar dados</h2>
+    <p id="eMsg">Não foi possível carregar os dados. Verifique sua conexão e tente novamente.</p>
+    <button class="ebtn" onclick="location.reload()">🔄 Tentar novamente</button>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div class="wrap" id="app" style="display:none">
+
+  <header>
+    <h1>Análise de Ações B3</h1>
+    <p>Maiores pagadoras de dividendos vs <strong>Unforgettable 7</strong> do BofA 2026 — comparativo histórico de rentabilidade, dividendos e risco.</p>
+  </header>
+
+  <!-- TAB NAVIGATION -->
+  <nav class="tab-nav">
+    <button class="tab-btn active" data-tab="compare" onclick="showTab('compare')">📊 Comparativo</button>
+    <button class="tab-btn" data-tab="portfolio" onclick="showTab('portfolio')">💼 Carteira &amp; Backtest</button>
+    <button class="tab-btn" data-tab="assets" onclick="showTab('assets')">🔍 Explorar Ativos</button>
+  </nav>
+
+  <!-- ══════════════════════════════════════════════════ -->
+  <!-- TAB 1: COMPARATIVO                                -->
+  <!-- ══════════════════════════════════════════════════ -->
+  <div class="tab-content active" id="tab-compare">
+
+    <div class="pbar">
+      <button class="pbtn" data-p="5">5 Anos</button>
+      <button class="pbtn" data-p="10">10 Anos</button>
+      <button class="pbtn active" data-p="15">15 Anos</button>
+    </div>
+
+    <div class="sgrid" id="sgrid"></div>
+
+    <div class="crow c2">
+      <div class="ccard">
+        <div class="chead">
+          <div><div class="ctitle">Evolução do Patrimônio</div><div class="csub">R$ 10.000 investidos — retorno total com dividendos reinvestidos</div></div>
+          <div class="cbadges">
+            <span class="bage g">Dividendos</span><span class="bage a">Unforgettable 7</span>
+            <span class="bage b">CDI</span><span class="bage p">BOVA11</span>
+          </div>
+        </div>
+        <div class="cbox" style="height:320px"><canvas id="cumChart"></canvas></div>
+        <div class="leg" id="cumLeg"></div>
+      </div>
+      <div class="ccard">
+        <div class="chead">
+          <div><div class="ctitle">Retorno Anual (%)</div><div class="csub">Média do grupo por ano — preços ajustados</div></div>
+          <div class="cbadges"><span class="bage g">Dividendos</span><span class="bage a">Unforgettable 7</span></div>
+        </div>
+        <div class="cbox" style="height:320px"><canvas id="annChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="crow c3">
+      <div class="ccard">
+        <div class="chead"><div><div class="ctitle">Dividend Yield Anual</div><div class="csub">Média anual de proventos pagos por grupo</div></div></div>
+        <div class="cbox" style="height:240px"><canvas id="dyChart"></canvas></div>
+      </div>
+      <div class="ccard">
+        <div class="chead"><div><div class="ctitle">Radar de Qualidade</div><div class="csub">Perfil comparado de atributos por categoria</div></div></div>
+        <div class="cbox" style="height:240px"><canvas id="radarChart"></canvas></div>
+      </div>
+      <div class="ccard">
+        <div class="chead"><div><div class="ctitle">Distribuição de Retornos</div><div class="csub">Frequência dos retornos anuais por faixa</div></div></div>
+        <div class="cbox" style="height:240px"><canvas id="distChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="crow c22">
+      <div class="ccard">
+        <div class="chead">
+          <div><div class="ctitle">Risco vs Retorno por Ação</div><div class="csub">Volatilidade anualizada × retorno total acumulado</div></div>
+          <div class="cbadges"><span class="bage g">Dividendos</span><span class="bage a">Unforgettable 7</span></div>
+        </div>
+        <div class="cbox" style="height:290px"><canvas id="scatterChart"></canvas></div>
+      </div>
+      <div class="ccard">
+        <div class="chead"><div><div class="ctitle">Carteira de Dividendos por Setor</div><div class="csub">Distribuição setorial dos ativos analisados</div></div></div>
+        <div class="cbox" style="height:290px"><canvas id="donutChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="tsec">
+      <h2 class="stitle">Métricas Comparativas</h2>
+      <div class="twrap">
+        <table>
+          <thead><tr>
+            <th style="min-width:180px">Métrica</th>
+            <th class="tc">🟢 Dividendos</th>
+            <th class="tc">🟡 Unforgettable 7</th>
+            <th class="tc">🔵 CDI (Ref.)</th>
+            <th>Vencedor</th>
+          </tr></thead>
+          <tbody id="metricsTb"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tsec">
+      <h2 class="stitle">Desempenho Individual das Ações</h2>
+      <div class="twrap sc">
+        <table>
+          <thead><tr>
+            <th>Ticker</th><th>Tipo</th><th>Setor</th>
+            <th class="tc">Retorno Total<br><small style="font-weight:400;opacity:.7">Total Return</small></th><th class="tc">DY Médio/a</th>
+            <th class="tc">Volatilidade</th><th class="tc">Beta</th>
+            <th class="tc">Sharpe</th><th class="tc">Max Drawdown</th>
+          </tr></thead>
+          <tbody id="stocksTb"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /tab-compare -->
+
+  <!-- ══════════════════════════════════════════════════ -->
+  <!-- TAB 2: CARTEIRA & BACKTEST                        -->
+  <!-- ══════════════════════════════════════════════════ -->
+  <div class="tab-content" id="tab-portfolio">
+
+    <div class="section-label">Composição da Carteira</div>
+    <p style="color:var(--txt2);font-size:.88rem;margin-bottom:18px">
+      Selecione os ativos e defina os pesos (%). Clique em <strong style="color:var(--txt)">Normalizar</strong> para distribuir igualmente, ou ajuste manualmente.
+    </p>
+
+    <div class="builder-grid" id="builderGrid"></div>
+
+    <div class="bt-footer">
+      <div class="wt-total">
+        Total: <span class="wt-val" id="wtVal">0%</span>
+        <span id="wtHint" style="font-size:.78rem;color:var(--txt3);margin-left:8px"></span>
+      </div>
+      <button class="btn-secondary" onclick="normalizeWeights()">Normalizar pesos</button>
+      <div style="display:flex;gap:6px;align-items:center">
+        <span style="font-size:.78rem;color:var(--txt3)">Período:</span>
+        <button class="pbtn active" data-bp="5" onclick="setBtPeriod(5,this)">5 Anos</button>
+        <button class="pbtn" data-bp="10" onclick="setBtPeriod(10,this)">10 Anos</button>
+        <button class="pbtn" data-bp="15" onclick="setBtPeriod(15,this)">15 Anos</button>
+      </div>
+      <button class="btn-primary" onclick="runBacktest()">▶ Rodar Backtest</button>
+    </div>
+
+    <div id="bt-empty" class="bt-empty">
+      <div style="font-size:2.5rem;opacity:.3">💼</div>
+      <p style="margin-top:10px">Selecione ativos e clique em <strong>Rodar Backtest</strong> para ver os resultados.</p>
+    </div>
+
+    <div id="bt-output" style="display:none">
+      <div class="section-label" style="margin-top:10px">Resultados do Backtest</div>
+      <div class="sgrid" id="bt-metrics" style="margin-bottom:22px"></div>
+      <div class="crow c22" style="margin-bottom:18px">
+        <div class="ccard">
+          <div class="chead">
+            <div><div class="ctitle">Evolução do Patrimônio</div><div class="csub">R$ 10.000 investidos — carteira vs benchmarks</div></div>
+            <div class="cbadges"><span class="bage b">Carteira</span><span class="bage p">BOVA11</span></div>
+          </div>
+          <div class="cbox" style="height:300px"><canvas id="btCumChart"></canvas></div>
+          <div class="leg" id="btCumLeg"></div>
+        </div>
+        <div class="ccard">
+          <div class="chead"><div><div class="ctitle">Composição da Carteira</div><div class="csub">Pesos normalizados utilizados no backtest</div></div></div>
+          <div class="cbox" style="height:300px"><canvas id="btDonutChart"></canvas></div>
+        </div>
+      </div>
+      <div class="crow c22">
+        <div class="ccard">
+          <div class="chead"><div><div class="ctitle">Retorno Anual da Carteira</div><div class="csub">Comparativo anual com BOVA11</div></div></div>
+          <div class="cbox" style="height:260px"><canvas id="btAnnChart"></canvas></div>
+        </div>
+        <div class="ccard">
+          <div class="chead"><div><div class="ctitle">Drawdown</div><div class="csub">Queda acumulada em relação ao pico histórico</div></div></div>
+          <div class="cbox" style="height:260px"><canvas id="btDdChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /tab-portfolio -->
+
+  <!-- ══════════════════════════════════════════════════ -->
+  <!-- TAB 3: EXPLORAR ATIVOS                            -->
+  <!-- ══════════════════════════════════════════════════ -->
+  <div class="tab-content" id="tab-assets">
+
+    <p style="color:var(--txt2);font-size:.88rem;margin-bottom:16px">
+      Busque qualquer ativo da B3 e adicione até <strong style="color:var(--txt)">8 ativos</strong> para comparar lado a lado.
+    </p>
+
+    <div class="ae-row">
+      <div class="ae-suggest">
+        <input class="ae-input" id="aeInput" type="text" placeholder="Buscar ativo... (ex: PETR4, WEGE3)"
+          autocomplete="off" oninput="aeFilter()" onkeydown="aeKey(event)" onfocus="aeFilter()"
+          onblur="setTimeout(()=>hideAeDropdown(),200)">
+        <div class="ae-dropdown" id="aeDropdown"></div>
+      </div>
+      <button class="btn-primary" onclick="aeAddFromInput()">+ Adicionar</button>
+      <span class="ae-loading" id="ae-loading">Carregando...</span>
+    </div>
+
+    <div class="ae-tags" id="ae-tags"></div>
+
+    <div id="ae-empty" class="ae-empty">
+      <div style="font-size:3rem;opacity:.2">🔍</div>
+      <p>Adicione ativos acima para visualizar os gráficos de desempenho.</p>
+    </div>
+
+    <div id="ae-output" style="display:none">
+      <div class="ae-period-row">
+        <span>Período:</span>
+        <button class="pbtn" data-ap="5" onclick="setAePeriod(5,this)">5 Anos</button>
+        <button class="pbtn" data-ap="10" onclick="setAePeriod(10,this)">10 Anos</button>
+        <button class="pbtn active" data-ap="15" onclick="setAePeriod(15,this)">15 Anos</button>
+      </div>
+      <div class="ccard" style="margin-bottom:18px">
+        <div class="chead"><div><div class="ctitle">Evolução Patrimonial (Base R$ 10.000)</div><div class="csub">Retorno total acumulado — dividendos reinvestidos</div></div></div>
+        <div class="cbox" style="height:340px"><canvas id="aeCumChart"></canvas></div>
+        <div class="leg" id="aeCumLeg"></div>
+      </div>
+      <div class="crow c22" style="margin-bottom:18px">
+        <div class="ccard">
+          <div class="chead"><div><div class="ctitle">Retorno Anual (%)</div><div class="csub">Retorno de cada ativo por ano do período</div></div></div>
+          <div class="cbox" style="height:280px"><canvas id="aeAnnChart"></canvas></div>
+        </div>
+        <div class="ccard">
+          <div class="chead"><div><div class="ctitle">Dividend Yield Anual</div><div class="csub">Proventos pagos em relação ao preço de fechamento</div></div></div>
+          <div class="cbox" style="height:280px"><canvas id="aeDyChart"></canvas></div>
+        </div>
+      </div>
+      <div class="tsec">
+        <h2 class="stitle">Métricas por Ativo</h2>
+        <div class="twrap sc" id="ae-table"></div>
+      </div>
+    </div>
+
+  </div><!-- /tab-assets -->
+
+  <footer>
+    <p>⚠️ Rentabilidade passada não garante resultados futuros. Material para fins informativos.</p>
+  </footer>
+
+</div><!-- /wrap -->
+
+<script>
+// ════════════════════════════════════════════════════════════
+//  CONSTANTS
+// ════════════════════════════════════════════════════════════
+const DIV_T  = ['TAEE11','EGIE3','ISAE4','CSMG3','ITUB4','BBSE3','SAPR11','VIVT3'];
+const GRW_T  = ['PETR4','VALE3','JBSS3','BBAS3','ABEV3','BBDC4','GGBR4']; // Unforgettable 7 (BofA 2026)
+const BENCH  = 'BOVA11';
+const ALL_T  = [...DIV_T,...GRW_T,BENCH];
+// Dynamic year range — always covers the last 15 complete calendar years
+const LAST_Y = new Date().getFullYear() - 1;          // e.g. 2025 in Feb/2026
+const TY     = Array.from({length:15},(_,i)=>LAST_Y-14+i); // e.g. 2011–2025
+
+// ISAE4 rebranded from TRPL4 in Nov/2024 — prefer TRPL4 for full 20y history;
+// fall back to ISAE4 only if TRPL4 is eventually removed from Yahoo Finance
+const FETCH_FALLBACKS = { 'ISAE4': ['TRPL4','ISAE4'] };
+
+// Accumulated CDI/Selic per year — Banco Central do Brasil
+const CDI_H = {
+  2009:9.88, 2010:9.77, 2011:11.60, 2012:8.40,  2013:8.06,
+  2014:10.81,2015:13.24,2016:14.00, 2017:9.93,  2018:6.42,
+  2019:5.96, 2020:2.76, 2021:4.42,  2022:12.39, 2023:11.72,
+  2024:10.65,2025:12.38
+};
+
+const META = {
+  // ── Maiores pagadoras de dividendos ──────────────────────
+  TAEE11:{name:'Taesa',             tp:'div',sec:'Energia Elétrica'},
+  EGIE3: {name:'Engie Brasil',      tp:'div',sec:'Energia Elétrica'},
+  ISAE4: {name:'ISA Energia Brasil',tp:'div',sec:'Energia Elétrica'},
+  CSMG3: {name:'Copasa',            tp:'div',sec:'Saneamento'},
+  ITUB4: {name:'Itaú Unibanco',     tp:'div',sec:'Bancos'},
+  BBSE3: {name:'BB Seguridade',     tp:'div',sec:'Seguros'},
+  SAPR11:{name:'Sanepar',           tp:'div',sec:'Saneamento'},
+  VIVT3: {name:'Vivo / Telefônica', tp:'div',sec:'Telecom'},
+  // ── Unforgettable 7 — BofA 2026 ─────────────────────────
+  PETR4: {name:'Petrobras',         tp:'grw',sec:'Petróleo'},
+  VALE3: {name:'Vale',              tp:'grw',sec:'Mineração'},
+  JBSS3: {name:'JBS',               tp:'grw',sec:'Alimentos'},
+  BBAS3: {name:'Banco do Brasil',   tp:'grw',sec:'Bancos'},
+  ABEV3: {name:'Ambev',             tp:'grw',sec:'Bebidas'},
+  BBDC4: {name:'Bradesco',          tp:'grw',sec:'Bancos'},
+  GGBR4: {name:'Gerdau',            tp:'grw',sec:'Siderurgia'},
+  // ── Benchmark ────────────────────────────────────────────
+  BOVA11:{name:'BOVA11 (Ibovespa)', tp:'idx',sec:'ETF Índice'},
+};
+
+// Extended universe for the asset explorer search
+// Note: all META stocks are automatically included via Object.assign
+const KNOWN = Object.assign({}, META, {
+  // Antigos "crescimento" — removidos do comparativo principal, disponíveis no explorador
+  WEGE3: {name:'Weg',              tp:'grw',sec:'Industrial'},
+  RENT3: {name:'Localiza',         tp:'grw',sec:'Mobilidade'},
+  RAIL3: {name:'Rumo',             tp:'grw',sec:'Logística'},
+  LREN3: {name:'Lojas Renner',     tp:'grw',sec:'Varejo'},
+  MGLU3: {name:'Magazine Luiza',   tp:'grw',sec:'E-commerce'},
+  // Outras elétricas e utilities
+  CMIG4: {name:'Cemig',            tp:'div',sec:'Energia Elétrica'},
+  ELET3: {name:'Eletrobras',       tp:'div',sec:'Energia Elétrica'},
+  CPFE3: {name:'CPFL Energia',     tp:'div',sec:'Energia Elétrica'},
+  ENBR3: {name:'Energias do Brasil',tp:'div',sec:'Energia Elétrica'},
+  ALUP11:{name:'Alupar',           tp:'div',sec:'Energia Elétrica'},
+  SBSP3: {name:'Sabesp',           tp:'div',sec:'Saneamento'},
+  KLBN11:{name:'Klabin',           tp:'div',sec:'Papel e Celulose'},
+  SUZB3: {name:'Suzano',           tp:'grw',sec:'Papel e Celulose'},
+  BRFS3: {name:'BRF',              tp:'div',sec:'Alimentos'},
+  SLCE3: {name:'SLC Agrícola',     tp:'div',sec:'Agronegócio'},
+  TOTS3: {name:'Totvs',            tp:'grw',sec:'Tecnologia'},
+  PRIO3: {name:'PetroRecôncavo',   tp:'grw',sec:'Petróleo'},
+  RDOR3: {name:'Rede D\'Or',       tp:'grw',sec:'Saúde'},
+  HAPV3: {name:'Hapvida',          tp:'grw',sec:'Saúde'},
+  FLRY3: {name:'Fleury',           tp:'div',sec:'Saúde'},
+  RADL3: {name:'Raia Drogasil',    tp:'grw',sec:'Farmácias'},
+  EMBR3: {name:'Embraer',          tp:'grw',sec:'Aeronáutica'},
+  AZUL4: {name:'Azul Linhas Aéreas',tp:'grw',sec:'Aviação'},
+  CYRE3: {name:'Cyrela',           tp:'grw',sec:'Construção Civil'},
+  MRVE3: {name:'MRV Engenharia',   tp:'div',sec:'Construção Civil'},
+  EZTC3: {name:'Eztec',            tp:'div',sec:'Construção Civil'},
+  ITSA4: {name:'Itaúsa',           tp:'div',sec:'Holdings'},
+  MULT3: {name:'Multiplan',        tp:'div',sec:'Shoppings'},
+  ALSO3: {name:'Allos',            tp:'div',sec:'Shoppings'},
+  BRML3: {name:'BR Malls',         tp:'div',sec:'Shoppings'},
+  PSSA3: {name:'Porto Seguro',     tp:'div',sec:'Seguros'},
+});
+
+const COLORS = ['#3b82f6','#22c55e','#f59e0b','#a855f7','#ef4444','#06b6d4','#f97316','#8b5cf6'];
+
+// ════════════════════════════════════════════════════════════
+//  FETCH & PARSE
+// ════════════════════════════════════════════════════════════
+const PROXY1 = 'https://corsproxy.io/?';
+const PROXY2 = 'https://api.allorigins.win/raw?url=';
+
+async function fetchYFRaw(ticker) {
+  const url = `https://query2.finance.yahoo.com/v8/finance/chart/${ticker}.SA` +
+    `?range=20y&interval=1mo&includeAdjustedClose=true&events=div%2Csplit`;
+  async function tryProxy(proxy) {
+    const r = await fetch(proxy + encodeURIComponent(url), {headers:{Accept:'application/json'}});
+    if (!r.ok) throw new Error('HTTP '+r.status);
+    const j = await r.json();
+    return typeof j.contents === 'string' ? JSON.parse(j.contents) : j;
+  }
+  let json;
+  try { json = await tryProxy(PROXY1); }
+  catch { json = await tryProxy(PROXY2); }
+  const result = json?.chart?.result?.[0];
+  if (!result) throw new Error(json?.chart?.error?.description || 'Sem dados');
+  return result;
+}
+
+async function fetchYF(displayTicker) {
+  const fallbacks = FETCH_FALLBACKS[displayTicker] || [displayTicker];
+  let lastErr;
+  for (const t of fallbacks) {
+    try {
+      const raw = await fetchYFRaw(t);
+      if ((raw.timestamp || []).length >= 12) return raw;
+    } catch(e) { lastErr = e; }
+  }
+  throw lastErr || new Error('Sem dados para ' + displayTicker);
+}
+
+function parseTicker(raw) {
+  const ts   = raw.timestamp || [];
+  // adjclose = total-return adjusted price (used for annual return calculation)
+  // nomClose = split-adjusted but NOT dividend-adjusted (used for DY denominator)
+  const adj  = raw.indicators?.adjclose?.[0]?.adjclose
+            || raw.indicators?.quote?.[0]?.close || [];
+  const nom  = raw.indicators?.quote?.[0]?.close || adj;
+  const divs = raw.events?.dividends || {};
+
+  const yearPx = {}, yearNom = {}, mRets = [];
+  let prev = null;
+
+  for (let i = 0; i < ts.length; i++) {
+    const v = adj[i]; if (!v || v <= 0) continue;
+    const y = new Date(ts[i]*1000).getFullYear();
+    yearPx[y] = v;
+    if (nom[i] && nom[i] > 0) yearNom[y] = nom[i];
+    if (prev) mRets.push((v/prev-1)*100);
+    prev = v;
+  }
+
+  const annDiv = {};
+  for (const d of Object.values(divs)) {
+    const y = new Date(d.date*1000).getFullYear();
+    annDiv[y] = (annDiv[y]||0) + d.amount;
+  }
+  // Use nominal (non-dividend-adjusted) price as DY denominator so that
+  // DY = actual cash paid / actual price at the time — not inflated by future adjustments
+  const dy = {};
+  for (const [y,d] of Object.entries(annDiv)) {
+    const px = yearNom[+y] ?? yearPx[+y];
+    if (px) dy[+y] = d / px * 100;
+  }
+
+  // Max drawdown from monthly total-return series (more accurate than year-end prices)
+  let cum = 1, peak = 1, maxDD = 0;
+  for (const r of mRets) {
+    cum *= (1 + r / 100);
+    if (cum > peak) peak = cum;
+    const dd = (cum - peak) / peak * 100;
+    if (dd < maxDD) maxDD = dd;
+  }
+
+  // ── SPLIT RETROADJUSTMENT ─────────────────────────────────────────────────
+  // Yahoo Finance does not always retroactively adjust adjclose for Brazilian
+  // stock splits/grupamentos. We fix this manually using the split events.
+  // Convention: to bring historical prices to today's level,
+  //   multiply prices BEFORE the split date by (denominator / numerator).
+  // e.g. grupamento 4→1 (TRPL4 Oct/2021): numerator=1, denominator=4 → ×4
+  // e.g. desdobramento 1→4 (VALE3 2019):  numerator=4, denominator=1 → ×0.25
+  const splits = raw.events?.splits || {};
+  const splitList = Object.values(splits)
+    .map(s => ({ year: new Date(s.date * 1000).getFullYear(), ratio: s.denominator / s.numerator }))
+    .sort((a, b) => a.year - b.year);
+
+  for (const { year: splitYear, ratio } of splitList) {
+    for (const y of Object.keys(yearPx).map(Number)) {
+      if (y < splitYear) {
+        yearPx[y]  *= ratio;
+        if (yearNom[y] != null) yearNom[y] *= ratio;
+      }
+    }
+  }
+  // ─────────────────────────────────────────────────────────────────────────
+
+  const ys = Object.keys(yearPx).map(Number).sort();
+  const rets = {};
+  for (let i=1;i<ys.length;i++) rets[ys[i]] = (yearPx[ys[i]]/yearPx[ys[i-1]]-1)*100;
+
+  return {rets, dy, mRets, maxDD, yearPx, yearNom};
+}
+
+// ════════════════════════════════════════════════════════════
+//  MATH
+// ════════════════════════════════════════════════════════════
+const mean = a => a.reduce((s,v)=>s+v,0)/a.length;
+const std  = a => { const m=mean(a); return Math.sqrt(a.reduce((s,v)=>s+(v-m)**2,0)/a.length); };
+
+function betaFn(sRets, bRets) {
+  const n = Math.min(sRets.length, bRets.length);
+  if (n < 12) return null;
+  const sr=sRets.slice(-n), br=bRets.slice(-n);
+  const sm=mean(sr), bm=mean(br);
+  const cov=sr.reduce((a,v,i)=>a+(v-sm)*(br[i]-bm),0)/n;
+  const bv =br.reduce((a,v)=>a+(v-bm)**2,0)/n;
+  return bv>0 ? cov/bv : null;
+}
+
+function groupAvg(map, tickers, years) {
+  return years.map(y => {
+    const vs = tickers.map(t=>map[t]?.rets?.[y]).filter(v=>v!=null&&!isNaN(v));
+    return vs.length ? mean(vs) : null;
+  });
+}
+
+function groupDY(map, tickers, years) {
+  return years.map(y => {
+    const vs = tickers.map(t=>map[t]?.dy?.[y]).filter(v=>v!=null&&v>0);
+    return vs.length ? mean(vs) : null;
+  });
+}
+
+function cumulative(returns, init=10000) {
+  const v=[init];
+  for (const r of returns) v.push(r!=null&&!isNaN(r) ? v[v.length-1]*(1+r/100) : v[v.length-1]);
+  return v;
+}
+
+function maxDDfromCum(arr) {
+  let peak=-Infinity, maxDD=0;
+  for (const v of arr) {
+    if (v>peak) peak=v;
+    const dd=(v-peak)/peak*100;
+    if (dd<maxDD) maxDD=dd;
+  }
+  return maxDD;
+}
+
+const sl = (arr,n) => arr.slice(arr.length-n);
+
+// ════════════════════════════════════════════════════════════
+//  LOADING PROGRESS
+// ════════════════════════════════════════════════════════════
+let loadedN=0, totalN=ALL_T.length;
+
+function progress(ticker, ok) {
+  loadedN++;
+  const pct = Math.round(loadedN/totalN*100);
+  document.getElementById('pfill').style.width = pct+'%';
+  document.getElementById('ptxt').textContent  = `${loadedN} de ${totalN} ativos`;
+  document.getElementById('ppct').textContent  = pct+'%';
+  const el = document.createElement('div');
+  el.className = 'ptick '+(ok?'ok':'fail');
+  el.innerHTML = `<span class="dot">${ok?'✓':'✗'}</span>${ticker}`;
+  document.getElementById('pticks').appendChild(el);
+}
+
+// ════════════════════════════════════════════════════════════
+//  CHART HELPERS
+// ════════════════════════════════════════════════════════════
+const C = {};
+const dc = id => { if(C[id]){C[id].destroy();delete C[id];} };
+const td = () => ({backgroundColor:'rgba(13,19,35,.97)',borderColor:'rgba(82,108,200,.25)',
+  borderWidth:1,titleColor:'#e2e8f0',bodyColor:'#94a3b8',padding:12,cornerRadius:8});
+const as = () => ({grid:{color:'rgba(82,108,200,.07)'},ticks:{color:'#64748b',font:{size:11}}});
+const fmt = v => 'R$\u00A0' + Math.round(v).toLocaleString('pt-BR');
+
+function cumLabels(n) {
+  const end=LAST_Y, start=end-n;
+  return Array.from({length:n+1},(_,i)=>i===0?`Jan/${start+1}`:String(start+i+1));
+}
+
+// ════════════════════════════════════════════════════════════
+//  TAB 1 — CHARTS
+// ════════════════════════════════════════════════════════════
+function renderCum({years,n,divRets,grwRets,cdiRets,benchRets}) {
+  dc('cum');
+  const dC=cumulative(divRets), gC=cumulative(grwRets),
+        cC=cumulative(cdiRets), bC=benchRets?cumulative(benchRets):null;
+  const labels=cumLabels(n);
+  const tip=td(); tip.callbacks={label:ctx=>` ${ctx.dataset.label}: ${fmt(ctx.raw)}`};
+  const datasets=[
+    {label:'Dividendos',data:dC,borderColor:'#22c55e',backgroundColor:'rgba(34,197,94,.07)',
+     borderWidth:2.5,fill:true,tension:.4,pointRadius:3,pointHoverRadius:6,pointBackgroundColor:'#22c55e'},
+    {label:'Unforgettable 7',data:gC,borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.07)',
+     borderWidth:2.5,fill:true,tension:.4,pointRadius:3,pointHoverRadius:6,pointBackgroundColor:'#f59e0b'},
+    {label:'CDI',data:cC,borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,.04)',
+     borderWidth:2,borderDash:[6,3],fill:true,tension:.4,pointRadius:2,pointBackgroundColor:'#3b82f6'},
+  ];
+  if (bC) datasets.push({label:'BOVA11',data:bC,borderColor:'#a855f7',backgroundColor:'rgba(168,85,247,.04)',
+    borderWidth:2,borderDash:[3,3],fill:false,tension:.4,pointRadius:2,pointBackgroundColor:'#a855f7'});
+  C.cum = new Chart(document.getElementById('cumChart'),{
+    type:'line',data:{labels,datasets},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:tip},
+      scales:{x:as(),y:{...as(),min:0,ticks:{...as().ticks,callback:v=>fmt(v)}}}}
+  });
+  document.getElementById('cumLeg').innerHTML =
+    `<div class="litem"><div class="ldot" style="background:#22c55e"></div>Dividendos: ${fmt(dC[dC.length-1])}</div>
+     <div class="litem"><div class="ldot" style="background:#f59e0b"></div>Unforgettable 7: ${fmt(gC[gC.length-1])}</div>
+     <div class="litem"><div class="ldot" style="background:#3b82f6;border-radius:1px"></div>CDI: ${fmt(cC[cC.length-1])}</div>`+
+    (bC?`<div class="litem"><div class="ldot" style="background:#a855f7;border-radius:1px"></div>BOVA11: ${fmt(bC[bC.length-1])}</div>`:'');
+}
+
+function renderAnn({years,divRets,grwRets}) {
+  dc('ann');
+  const tip=td(); tip.callbacks={label:ctx=>` ${ctx.dataset.label}: ${ctx.raw>0?'+':''}${ctx.raw!=null?ctx.raw.toFixed(1):'n/d'}%`};
+  C.ann = new Chart(document.getElementById('annChart'),{
+    type:'bar',
+    data:{labels:years.map(String),datasets:[
+      {label:'Dividendos',data:divRets,
+       backgroundColor:divRets.map(v=>v==null?'transparent':v>=0?'rgba(34,197,94,.72)':'rgba(239,68,68,.5)'),
+       borderColor:divRets.map(v=>v==null?'transparent':v>=0?'#22c55e':'#ef4444'),
+       borderWidth:1,borderRadius:4,borderSkipped:false,barPercentage:.5},
+      {label:'Unforgettable 7',data:grwRets,
+       backgroundColor:grwRets.map(v=>v==null?'transparent':v>=0?'rgba(245,158,11,.65)':'rgba(239,68,68,.35)'),
+       borderColor:grwRets.map(v=>v==null?'transparent':v>=0?'#f59e0b':'#ef4444'),
+       borderWidth:1,borderRadius:4,borderSkipped:false,barPercentage:.5},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:tip},
+      scales:{x:as(),y:{...as(),ticks:{...as().ticks,callback:v=>`${v>0?'+':''}${v}%`}}}}
+  });
+}
+
+function renderDY({years,divDY,grwDY}) {
+  dc('dy');
+  const labels=years.map(y=>`'${String(y).slice(2)}`);
+  const tip=td(); tip.callbacks={label:ctx=>` ${ctx.dataset.label}: ${ctx.raw!=null?ctx.raw.toFixed(2):'n/d'}%`};
+  C.dy = new Chart(document.getElementById('dyChart'),{
+    type:'line',
+    data:{labels,datasets:[
+      {label:'Dividendos',data:divDY,borderColor:'#22c55e',backgroundColor:'rgba(34,197,94,.18)',
+       borderWidth:2,fill:true,tension:.4,pointRadius:3,pointBackgroundColor:'#22c55e',spanGaps:true},
+      {label:'Unforgettable 7',data:grwDY,borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.12)',
+       borderWidth:2,fill:true,tension:.4,pointRadius:3,pointBackgroundColor:'#f59e0b',spanGaps:true},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:tip},
+      scales:{x:as(),y:{...as(),min:0,ticks:{...as().ticks,callback:v=>`${v}%`}}}}
+  });
+}
+
+function renderRadar(divScore, grwScore) {
+  dc('radar');
+  const sc=arr=>arr.map(v=>Math.max(0,Math.min(100,v)));
+  C.radar = new Chart(document.getElementById('radarChart'),{
+    type:'radar',
+    data:{labels:['Retorno Total','Consistência','Dividendos','Baixo Risco','Previsibilidade','Liquidez'],
+      datasets:[
+        {label:'Dividendos',data:sc(divScore),borderColor:'#22c55e',backgroundColor:'rgba(34,197,94,.15)',
+         borderWidth:2,pointBackgroundColor:'#22c55e',pointRadius:4},
+        {label:'Unforgettable 7',data:sc(grwScore),borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.12)',
+         borderWidth:2,pointBackgroundColor:'#f59e0b',pointRadius:4},
+      ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:td()},
+      scales:{r:{min:0,max:100,
+        ticks:{color:'#475569',backdropColor:'transparent',stepSize:25,font:{size:9}},
+        grid:{color:'rgba(82,108,200,.12)'},angleLines:{color:'rgba(82,108,200,.12)'},
+        pointLabels:{color:'#94a3b8',font:{size:10.5}}}}}
+  });
+}
+
+function renderDist({divRets,grwRets}) {
+  dc('dist');
+  const bins=[[-Infinity,-20],[-20,-10],[-10,0],[0,10],[10,20],[20,30],[30,50],[50,Infinity]];
+  const labels=['<-20%','-20 a -10','-10 a 0','0 a 10','10 a 20','20 a 30','30 a 50','>50%'];
+  const cnt=(arr,lo,hi)=>arr.filter(v=>v!=null&&v>=lo&&v<hi).length;
+  const tip=td(); tip.callbacks={label:ctx=>` ${ctx.dataset.label}: ${ctx.raw} ano(s)`};
+  C.dist = new Chart(document.getElementById('distChart'),{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'Dividendos',data:bins.map(([lo,hi])=>cnt(divRets,lo,hi)),
+       backgroundColor:'rgba(34,197,94,.68)',borderColor:'#22c55e',borderWidth:1,borderRadius:3,barPercentage:.7},
+      {label:'Unforgettable 7',data:bins.map(([lo,hi])=>cnt(grwRets,lo,hi)),
+       backgroundColor:'rgba(245,158,11,.62)',borderColor:'#f59e0b',borderWidth:1,borderRadius:3,barPercentage:.7},
+    ]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:tip},
+      scales:{x:{...as(),ticks:{...as().ticks,stepSize:1,callback:v=>`${v}×`}},y:{...as(),ticks:{...as().ticks,font:{size:9.5}}}}}
+  });
+}
+
+function renderScatter(map) {
+  dc('scatter');
+  function tickerPoint(t) {
+    const data=map[t]; if(!data) return null;
+    const allRets=TY.map(y=>data.rets[y]).filter(v=>v!=null);
+    if (allRets.length<3) return null;
+    const totalR=TY.reduce((acc,y)=>acc*(data.rets[y]!=null?1+data.rets[y]/100:1),1);
+    const vol=data.mRets.length>=12?std(data.mRets)*Math.sqrt(12):null;
+    if (!vol) return null;
+    return {x:+vol.toFixed(1),y:+((totalR-1)*100).toFixed(1),label:t};
+  }
+  const tip=td(); tip.callbacks={title:ctx=>ctx[0].raw.label,label:ctx=>[` Vol.: ${ctx.raw.x}%/a`,` Retorno: ${ctx.raw.y>0?'+':''}${ctx.raw.y}%`]};
+  C.scatter = new Chart(document.getElementById('scatterChart'),{
+    type:'scatter',
+    data:{datasets:[
+      {label:'Dividendos',data:DIV_T.map(tickerPoint).filter(Boolean),backgroundColor:'rgba(34,197,94,.75)',borderColor:'#22c55e',borderWidth:2,pointRadius:9,pointHoverRadius:12},
+      {label:'Unforgettable 7',data:GRW_T.map(tickerPoint).filter(Boolean),backgroundColor:'rgba(245,158,11,.72)',borderColor:'#f59e0b',borderWidth:2,pointRadius:9,pointHoverRadius:12},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:tip},
+      scales:{
+        x:{...as(),title:{display:true,text:'Volatilidade Anualizada (%)',color:'#64748b',font:{size:10.5}},ticks:{...as().ticks,callback:v=>`${v}%`}},
+        y:{...as(),title:{display:true,text:'Retorno Total (%)',color:'#64748b',font:{size:10.5}},ticks:{...as().ticks,callback:v=>`${v>0?'+':''}${v}%`}}}}
+  });
+}
+
+function renderDonut(map) {
+  dc('donut');
+  const secs={}, colors={'Energia Elétrica':'#22c55e','Saneamento':'#a855f7','Bancos':'#3b82f6',
+    'Mineração':'#f59e0b','Petróleo':'#ef4444','Industrial':'#06b6d4','Mobilidade':'#f97316',
+    'Logística':'#eab308','Varejo':'#8b5cf6','E-commerce':'#ec4899'};
+  DIV_T.forEach(t=>{ const s=META[t]?.sec||'Outro'; secs[s]=(secs[s]||0)+1; });
+  const keys=Object.keys(secs);
+  C.donut = new Chart(document.getElementById('donutChart'),{
+    type:'doughnut',
+    data:{labels:keys,datasets:[{data:keys.map(k=>secs[k]),
+      backgroundColor:keys.map(k=>(colors[k]||'#64748b')+'cc'),
+      borderColor:keys.map(k=>colors[k]||'#64748b'),borderWidth:2,hoverOffset:10}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'60%',
+      plugins:{
+        legend:{display:true,position:'bottom',labels:{color:'#94a3b8',font:{size:10.5},padding:12,boxWidth:13,boxHeight:13}},
+        tooltip:{...td(),callbacks:{label:ctx=>` ${ctx.label}: ${ctx.raw} ativo(s)`}}}}
+  });
+}
+
+// ════════════════════════════════════════════════════════════
+//  TAB 1 — STATS & TABLES
+// ════════════════════════════════════════════════════════════
+function renderStats({years,n,divRets,grwRets,cdiRets,divDY}) {
+  const dC=cumulative(divRets),gC=cumulative(grwRets),cC=cumulative(cdiRets);
+  const dV=dC[dC.length-1],gV=gC[gC.length-1],cV=cC[cC.length-1];
+  const dP=((dV/10000-1)*100).toFixed(0),gP=((gV/10000-1)*100).toFixed(0),cP=((cV/10000-1)*100).toFixed(0);
+  const dDY=divDY.filter(v=>v!=null);
+  const avgDY=dDY.length?mean(dDY).toFixed(1):'n/d';
+  const bestDiv=[...DIV_T,...GRW_T].map(t=>({t,v:window.D?.map?.[t]?.rets}))
+    .filter(({v})=>v).map(({t,v})=>({t,r:TY.reduce((acc,y)=>acc*(v[y]!=null?1+v[y]/100:1),1)-1}))
+    .sort((a,b)=>b.r-a.r)[0];
+  document.getElementById('sgrid').innerHTML = `
+    <div class="scard g"><div class="slabel">Dividendos (${n} anos)</div>
+      <div class="sval">${fmt(dV)}</div><div class="ssub">+${dP}% · R$\u00A010.000 iniciais</div></div>
+    <div class="scard a"><div class="slabel">Unforgettable 7 (${n} anos)</div>
+      <div class="sval">${fmt(gV)}</div><div class="ssub">+${gP}% · R$\u00A010.000 iniciais</div></div>
+    <div class="scard b"><div class="slabel">CDI — Selic (${n} anos)</div>
+      <div class="sval">${fmt(cV)}</div><div class="ssub">+${cP}% · R$\u00A010.000 iniciais</div></div>
+    <div class="scard p"><div class="slabel">Melhor Ativo (15 anos)</div>
+      <div class="sval" style="font-size:1.3rem">${bestDiv?bestDiv.t:'—'}</div>
+      <div class="ssub">+${bestDiv?(bestDiv.r*100).toFixed(0):'—'}% · Retorno total</div></div>
+    <div class="scard r"><div class="slabel">DY Médio · Dividendos</div>
+      <div class="sval" style="font-size:1.3rem">${avgDY}%/a</div>
+      <div class="ssub">Média anual de dividendos pagos</div></div>`;
+}
+
+function renderMetrics({years,n,divRets,grwRets,cdiRets,divDY,grwDY}) {
+  const dC=cumulative(divRets),gC=cumulative(grwRets),cC=cumulative(cdiRets);
+  const dV=dC[dC.length-1],gV=gC[gC.length-1],cV=cC[cC.length-1];
+  const dT=((dV/10000-1)*100).toFixed(1),gT=((gV/10000-1)*100).toFixed(1),cT=((cV/10000-1)*100).toFixed(1);
+  const dCAGR=((Math.pow(dV/10000,1/n)-1)*100).toFixed(2);
+  const gCAGR=((Math.pow(gV/10000,1/n)-1)*100).toFixed(2);
+  const cCAGR=((Math.pow(cV/10000,1/n)-1)*100).toFixed(2);
+  const valid=arr=>arr.filter(v=>v!=null&&!isNaN(v));
+  const dVR=valid(divRets),gVR=valid(grwRets);
+  const dVol=dVR.length?std(dVR).toFixed(1):'n/d',gVol=gVR.length?std(gVR).toFixed(1):'n/d';
+  const dPos=divRets.filter(v=>v>0).length,gPos=grwRets.filter(v=>v>0).length;
+  const dWorst=dVR.length?Math.min(...dVR).toFixed(1):'n/d',gWorst=gVR.length?Math.min(...gVR).toFixed(1):'n/d';
+  const dDYv=valid(divDY),gDYv=valid(grwDY);
+  const dAvgDY=dDYv.length?mean(dDYv).toFixed(1):'n/d',gAvgDY=gDYv.length?mean(gDYv).toFixed(1):'n/d';
+  const rows=[
+    {name:'Retorno Total',desc:`Acumulado em ${n} anos · dividendos reinvestidos`,d:`+${dT}%`,g:`+${gT}%`,c:`+${cT}%`,win:parseFloat(dT)>parseFloat(gT)?'div':'grw'},
+    {name:'CAGR',desc:'Taxa de crescimento anual composta',d:`${dCAGR}%/a`,g:`${gCAGR}%/a`,c:`${cCAGR}%/a`,win:parseFloat(dCAGR)>parseFloat(gCAGR)?'div':'grw'},
+    {name:'Volatilidade (σ)',desc:'Desvio padrão dos retornos anuais',d:`${dVol}%`,g:`${gVol}%`,c:'baixa',win:parseFloat(dVol)<parseFloat(gVol)?'div':'grw'},
+    {name:'Anos Positivos',desc:`Frequência positiva em ${n} anos`,d:`${dPos}/${n}`,g:`${gPos}/${n}`,c:`${n}/${n}`,win:dPos>=gPos?'div':'grw'},
+    {name:'Pior Ano',desc:'Maior queda em único ano',d:`${dWorst}%`,g:`${gWorst}%`,c:'—',win:parseFloat(dWorst)>parseFloat(gWorst)?'div':'grw'},
+    {name:'DY Médio Anual',desc:'Rendimento médio de dividendos pagos',d:`${dAvgDY}%/a`,g:`${gAvgDY}%/a`,c:'n/a',win:'div'},
+    {name:'Patrimônio Final',desc:'R$ 10.000 investidos no início',d:fmt(dV),g:fmt(gV),c:fmt(cV),win:parseFloat(dT)>parseFloat(gT)?'div':'grw'},
+  ];
+  document.getElementById('metricsTb').innerHTML = rows.map(r=>`<tr>
+    <td><div class="mn">${r.name}</div><div class="md">${r.desc}</div></td>
+    <td class="tc pos">${r.d}</td><td class="tc ambc">${r.g}</td><td class="tc neu">${r.c}</td>
+    <td class="${r.win==='div'?'pos':'ambc'}">${r.win==='div'?'🟢 Dividendos':'🟡 Unforgettable 7'}</td>
+  </tr>`).join('');
+}
+
+function renderStocks(map, years) {
+  const avgCDI=mean(years.map(y=>CDI_H[y]).filter(v=>v!=null));
+  const benchM=map[BENCH]?.mRets||[];
+  const rows=[...DIV_T,...GRW_T].map(t=>{
+    const data=map[t]; if(!data) return null;
+    const m=META[t];
+    const validY=years.filter(y=>data.rets[y]!=null);
+    if (validY.length<3) return null;
+    const mult=validY.reduce((acc,y)=>acc*(1+data.rets[y]/100),1);
+    const ret=(mult-1)*100, nyrs=validY.length;
+    const cagr=(Math.pow(mult,1/nyrs)-1)*100;
+    const vol=data.mRets.length>=12?std(data.mRets)*Math.sqrt(12):null;
+    const b=benchM.length>=24?betaFn(data.mRets,benchM):null;
+    const dyArr=years.map(y=>data.dy[y]).filter(v=>v!=null&&v>0);
+    const avgDY=dyArr.length?mean(dyArr):null;
+    const sharpe=vol!=null?(cagr-avgCDI)/vol:null;
+    return {t,m,ret,nyrs,vol,b,avgDY,sharpe,maxDD:data.maxDD,cagr};
+  }).filter(Boolean).sort((a,b)=>b.ret-a.ret);
+
+  document.getElementById('stocksTb').innerHTML = rows.map(({t,m,ret,nyrs,vol,b,avgDY,sharpe,maxDD,cagr})=>`<tr>
+    <td><strong style="color:${m.tp==='div'?'var(--green)':'var(--amber)'};font-size:.95rem">${t}</strong></td>
+    <td><span class="bage ${m.tp==='div'?'g':'a'}">${m.tp==='div'?'Dividendo':'Unforget. 7'}</span></td>
+    <td style="color:var(--txt2)">${m.sec}</td>
+    <td class="tc ${ret>=0?'pos':'neg'}">${ret>=0?'+':''}${ret.toFixed(0)}%<br><span style="font-size:.68rem;font-weight:400;color:var(--txt3)">${nyrs} anos · CAGR ${cagr.toFixed(1)}%</span></td>
+    <td class="tc ${avgDY!=null&&avgDY>5?'pos':''}">${avgDY!=null?avgDY.toFixed(1)+'%':'n/d'}</td>
+    <td class="tc ${vol!=null?(vol>35?'neg':'neu'):''}">${vol!=null?vol.toFixed(1)+'%/a':'n/d'}</td>
+    <td class="tc" style="color:var(--txt2)">${b!=null?b.toFixed(2):'n/d'}</td>
+    <td class="tc ${sharpe!=null?(sharpe>1?'pos':sharpe>.5?'neu':'neg'):''}">${sharpe!=null?sharpe.toFixed(2):'n/d'}</td>
+    <td class="tc neg">${maxDD!=null?maxDD.toFixed(1)+'%':'n/d'}</td>
+  </tr>`).join('');
+}
+
+function calcRadarScores(map) {
+  function groupScore(tickers) {
+    const vRets=[],vDY=[],vVol=[],vCons=[];
+    tickers.forEach(t=>{
+      const data=map[t]; if(!data) return;
+      const yRets=TY.map(y=>data.rets[y]).filter(v=>v!=null);
+      if(yRets.length<5) return;
+      const ttl=(TY.reduce((a,y)=>a*(data.rets[y]!=null?1+data.rets[y]/100:1),1)-1)*100;
+      const vol=data.mRets.length>=12?std(data.mRets)*Math.sqrt(12):null;
+      const pos=yRets.filter(v=>v>0).length/yRets.length;
+      const dyArr=TY.map(y=>data.dy[y]).filter(v=>v!=null&&v>0);
+      vRets.push(ttl); if(vol)vVol.push(vol);
+      if(dyArr.length)vDY.push(mean(dyArr));
+      vCons.push(pos*100);
+    });
+    const avgRet=vRets.length?mean(vRets):0;
+    const avgVol=vVol.length?mean(vVol):50;
+    const avgDY=vDY.length?mean(vDY):0;
+    const avgCons=vCons.length?mean(vCons):50;
+    return [
+      Math.min(100,Math.max(0,avgRet/10)),
+      avgCons,
+      Math.min(100,avgDY*7),
+      Math.min(100,Math.max(0,100-avgVol*1.5)),
+      Math.min(100,avgCons*0.9),
+      70,
+    ];
+  }
+  return [groupScore(DIV_T), groupScore(GRW_T)];
+}
+
+function updateCompare(n) {
+  const {divRets,grwRets,cdiRets,benchRets,divDY,grwDY,map}=window.D;
+  const data={
+    years:sl(TY,n),n,
+    divRets:sl(divRets,n),grwRets:sl(grwRets,n),
+    cdiRets:sl(cdiRets,n),benchRets:benchRets?sl(benchRets,n):null,
+    divDY:sl(divDY,n),grwDY:sl(grwDY,n),map
+  };
+  renderStats(data); renderCum(data); renderAnn(data);
+  renderDY(data); renderDist(data); renderMetrics(data);
+  renderStocks(map, data.years);
+}
+
+// ════════════════════════════════════════════════════════════
+//  TAB 2 — PORTFOLIO BUILDER & BACKTEST
+// ════════════════════════════════════════════════════════════
+let BT_PERIOD = 5;
+const BT_WEIGHTS = {};
+
+function setBtPeriod(n, btn) {
+  BT_PERIOD = n;
+  document.querySelectorAll('[data-bp]').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function buildPortfolioUI() {
+  const stocks = [...DIV_T, ...GRW_T];
+  const grid = document.getElementById('builderGrid');
+  stocks.forEach(t => {
+    BT_WEIGHTS[t] = 0;
+    const m = META[t];
+    const div = document.createElement('div');
+    div.className = 'asset-toggle';
+    div.id = 'at-'+t;
+    div.innerHTML = `
+      <input type="checkbox" id="chk-${t}" onchange="btToggle('${t}',this)">
+      <div class="at-info" onclick="document.getElementById('chk-${t}').click()">
+        <div class="at-tick">${t}</div>
+        <div class="at-name">${m.name} · ${m.sec}</div>
+      </div>
+      <input type="number" class="at-weight" id="wt-${t}" value="0" min="0" max="100" step="1"
+        disabled oninput="btWeightChange('${t}',this)">
+      <span style="font-size:.75rem;color:var(--txt3)">%</span>`;
+    grid.appendChild(div);
+  });
+  updateWtTotal();
+}
+
+function btToggle(t, chk) {
+  const label=document.getElementById('at-'+t);
+  const wtEl =document.getElementById('wt-'+t);
+  if (chk.checked) {
+    label.classList.add('selected');
+    wtEl.disabled=false;
+  } else {
+    label.classList.remove('selected');
+    wtEl.disabled=true;
+    BT_WEIGHTS[t]=0;
+    wtEl.value=0;
+  }
+  updateWtTotal();
+}
+
+function btWeightChange(t, el) {
+  BT_WEIGHTS[t] = parseFloat(el.value)||0;
+  updateWtTotal();
+}
+
+function updateWtTotal() {
+  const total=Object.values(BT_WEIGHTS).reduce((s,v)=>s+v,0);
+  const el=document.getElementById('wtVal');
+  const hint=document.getElementById('wtHint');
+  el.textContent=total.toFixed(0)+'%';
+  if (Math.abs(total-100)<0.5){el.className='wt-val ok';hint.textContent='';}
+  else if (total<100){el.className='wt-val warn';hint.textContent=`(faltam ${(100-total).toFixed(0)}%)`;}
+  else{el.className='wt-val err';hint.textContent=`(excesso de ${(total-100).toFixed(0)}%)`;}
+}
+
+function normalizeWeights() {
+  const sel=[...DIV_T,...GRW_T].filter(t=>document.getElementById('chk-'+t)?.checked);
+  if (!sel.length) return;
+  const w=+(100/sel.length).toFixed(2);
+  sel.forEach(t=>{BT_WEIGHTS[t]=w;document.getElementById('wt-'+t).value=w;});
+  const last=sel[sel.length-1];
+  const sum=sel.slice(0,-1).reduce((s,t)=>s+BT_WEIGHTS[t],0);
+  BT_WEIGHTS[last]=+(100-sum).toFixed(2);
+  document.getElementById('wt-'+last).value=BT_WEIGHTS[last];
+  updateWtTotal();
+}
+
+function getSelectedPortfolio() {
+  return [...DIV_T,...GRW_T]
+    .filter(t=>document.getElementById('chk-'+t)?.checked&&BT_WEIGHTS[t]>0)
+    .map(t=>({ticker:t,weight:BT_WEIGHTS[t]}));
+}
+
+function calcPortfolioRets(map, assets, years) {
+  return years.map(y=>{
+    let totalW=0,totalR=0;
+    for (const {ticker,weight} of assets){
+      const r=map[ticker]?.rets?.[y];
+      if (r!=null&&!isNaN(r)){totalW+=weight;totalR+=weight*r;}
+    }
+    return totalW>0?totalR/totalW:null;
+  });
+}
+
+function runBacktest() {
+  const {map}=window.D;
+  const portfolio=getSelectedPortfolio();
+  if (!portfolio.length){alert('Selecione ao menos um ativo com peso maior que 0%.');return;}
+  const sumW=portfolio.reduce((s,a)=>s+a.weight,0);
+  const normalized=portfolio.map(a=>({...a,weight:a.weight/sumW*100}));
+  const years=sl(TY,BT_PERIOD);
+  const pRets=calcPortfolioRets(map,normalized,years);
+  const cdiRets=years.map(y=>CDI_H[y]??null);
+  const benchRets=map[BENCH]?years.map(y=>map[BENCH].rets[y]??null):null;
+  document.getElementById('bt-empty').style.display='none';
+  document.getElementById('bt-output').style.display='block';
+  renderBtMetrics({years,pRets,cdiRets,n:BT_PERIOD});
+  renderBtCharts({years,pRets,cdiRets,benchRets,normalized});
+  setTimeout(()=>document.getElementById('bt-output').scrollIntoView({behavior:'smooth',block:'start'}),80);
+}
+
+function renderBtMetrics({years,pRets,cdiRets,n}) {
+  const pC=cumulative(pRets),cC=cumulative(cdiRets);
+  const pV=pC[pC.length-1];
+  const pTot=((pV/10000-1)*100).toFixed(1);
+  const pCAGR=((Math.pow(pV/10000,1/n)-1)*100).toFixed(2);
+  const validR=pRets.filter(v=>v!=null);
+  const pVol=validR.length>1?std(validR).toFixed(1):'n/d';
+  const avgCDI=mean(cdiRets.filter(v=>v!=null));
+  const sharpe=validR.length>1?((parseFloat(pCAGR)-avgCDI)/parseFloat(pVol)).toFixed(2):'n/d';
+  const maxDD=maxDDfromCum(pC).toFixed(1);
+  const posYears=validR.filter(v=>v>0).length;
+  const best=validR.length?Math.max(...validR).toFixed(1):'n/d';
+  const worst=validR.length?Math.min(...validR).toFixed(1):'n/d';
+  const sharpeCls=parseFloat(sharpe)>1?'g':parseFloat(sharpe)>.5?'a':'r';
+  document.getElementById('bt-metrics').innerHTML=`
+    <div class="scard b"><div class="slabel">Retorno Total — Total Return (${n} anos)</div>
+      <div class="sval">+${pTot}%</div><div class="ssub">${fmt(pV)} · R$\u00A010k iniciais</div></div>
+    <div class="scard g"><div class="slabel">CAGR</div>
+      <div class="sval">${pCAGR}%</div><div class="ssub">Taxa anual composta</div></div>
+    <div class="scard p"><div class="slabel">Volatilidade</div>
+      <div class="sval">${pVol}%</div><div class="ssub">Desvio padrão anual</div></div>
+    <div class="scard ${sharpeCls}"><div class="slabel">Sharpe</div>
+      <div class="sval">${sharpe}</div><div class="ssub">Retorno ajustado ao risco</div></div>
+    <div class="scard r"><div class="slabel">Max. Drawdown</div>
+      <div class="sval">${maxDD}%</div><div class="ssub">Maior queda acumulada</div></div>
+    <div class="scard a"><div class="slabel">Melhor / Pior Ano</div>
+      <div class="sval" style="font-size:1.2rem">+${best}%</div>
+      <div class="ssub">Pior: ${worst}% · ${posYears}/${validR.length} anos positivos</div></div>`;
+}
+
+function renderBtCharts({years,pRets,cdiRets,benchRets,normalized}) {
+  const pC=cumulative(pRets),cC=cumulative(cdiRets);
+  const bC=benchRets?cumulative(benchRets):null;
+  const labels=['Início',...years.map(String)];
+
+  // Cumulative
+  dc('btCum');
+  const tipC=td(); tipC.callbacks={label:ctx=>` ${ctx.dataset.label}: ${fmt(ctx.raw)}`};
+  const dsC=[
+    {label:'Carteira',data:pC,borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,.1)',
+     borderWidth:2.5,fill:true,tension:.4,pointRadius:3,pointHoverRadius:6},
+    {label:'CDI',data:cC,borderColor:'#64748b',backgroundColor:'transparent',
+     borderWidth:1.5,borderDash:[5,3],fill:false,tension:.4,pointRadius:2,spanGaps:true},
+  ];
+  if (bC) dsC.push({label:'BOVA11',data:bC,borderColor:'#a855f7',backgroundColor:'transparent',
+    borderWidth:1.5,borderDash:[3,3],fill:false,tension:.4,pointRadius:2,spanGaps:true});
+  C.btCum = new Chart(document.getElementById('btCumChart'),{
+    type:'line',data:{labels,datasets:dsC},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:tipC},
+      scales:{x:as(),y:{...as(),min:0,ticks:{...as().ticks,callback:v=>fmt(v)}}}}
+  });
+  document.getElementById('btCumLeg').innerHTML=
+    `<div class="litem"><div class="ldot" style="background:#3b82f6"></div>Carteira: ${fmt(pC[pC.length-1])}</div>
+     <div class="litem"><div class="ldot" style="background:#64748b;border-radius:1px"></div>CDI: ${fmt(cC[cC.length-1])}</div>`+
+    (bC?`<div class="litem"><div class="ldot" style="background:#a855f7;border-radius:1px"></div>BOVA11: ${fmt(bC[bC.length-1])}</div>`:'');
+
+  // Donut
+  dc('btDonut');
+  const dColors=['#3b82f6','#22c55e','#f59e0b','#a855f7','#ef4444','#06b6d4','#f97316','#8b5cf6'];
+  C.btDonut = new Chart(document.getElementById('btDonutChart'),{
+    type:'doughnut',
+    data:{labels:normalized.map(a=>a.ticker),
+      datasets:[{data:normalized.map(a=>+a.weight.toFixed(1)),
+        backgroundColor:normalized.map((_,i)=>dColors[i%dColors.length]+'cc'),
+        borderColor:normalized.map((_,i)=>dColors[i%dColors.length]),
+        borderWidth:2,hoverOffset:8}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'55%',
+      plugins:{
+        legend:{display:true,position:'bottom',labels:{color:'#94a3b8',font:{size:10.5},padding:10,boxWidth:13,boxHeight:13}},
+        tooltip:{...td(),callbacks:{label:ctx=>` ${ctx.label}: ${ctx.raw}%`}}}}
+  });
+
+  // Annual bar
+  dc('btAnn');
+  const tipA=td(); tipA.callbacks={label:ctx=>` ${ctx.dataset.label}: ${ctx.raw>0?'+':''}${ctx.raw!=null?ctx.raw.toFixed(1):'n/d'}%`};
+  const dsA=[{label:'Carteira',data:pRets,
+    backgroundColor:pRets.map(v=>v==null?'transparent':v>=0?'rgba(59,130,246,.75)':'rgba(239,68,68,.55)'),
+    borderColor:pRets.map(v=>v==null?'transparent':v>=0?'#3b82f6':'#ef4444'),
+    borderWidth:1,borderRadius:4,borderSkipped:false,barPercentage:.55}];
+  if (benchRets) dsA.push({label:'BOVA11',data:benchRets,
+    backgroundColor:benchRets.map(v=>v==null?'transparent':'rgba(168,85,247,.35)'),
+    borderColor:benchRets.map(v=>v==null?'transparent':'#a855f7'),
+    borderWidth:1,borderRadius:4,borderSkipped:false,barPercentage:.55});
+  C.btAnn = new Chart(document.getElementById('btAnnChart'),{
+    type:'bar',data:{labels:years.map(String),datasets:dsA},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:!!benchRets,labels:{color:'#94a3b8',font:{size:10.5},boxWidth:13}},tooltip:tipA},
+      scales:{x:as(),y:{...as(),ticks:{...as().ticks,callback:v=>`${v>0?'+':''}${v}%`}}}}
+  });
+
+  // Drawdown
+  dc('btDd');
+  const ddSeries=[]; let peak=-Infinity;
+  for (const v of pC){if(v>peak)peak=v;ddSeries.push(peak>0?(v-peak)/peak*100:0);}
+  C.btDd = new Chart(document.getElementById('btDdChart'),{
+    type:'line',
+    data:{labels,datasets:[{label:'Drawdown',data:ddSeries,borderColor:'#ef4444',
+      backgroundColor:'rgba(239,68,68,.1)',fill:true,tension:.4,borderWidth:1.5,pointRadius:2}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{...td(),callbacks:{label:ctx=>` Drawdown: ${ctx.raw.toFixed(1)}%`}}},
+      scales:{x:as(),y:{...as(),ticks:{...as().ticks,callback:v=>`${v.toFixed(0)}%`}}}}
+  });
+}
+
+// ════════════════════════════════════════════════════════════
+//  TAB 3 — EXPLORAR ATIVOS
+// ════════════════════════════════════════════════════════════
+let AE_ASSETS = [];
+let AE_PERIOD = 15;
+
+function setAePeriod(n, btn) {
+  AE_PERIOD=n;
+  document.querySelectorAll('[data-ap]').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  if (AE_ASSETS.length) renderAeCharts();
+}
+
+function aeFilter() {
+  const q=document.getElementById('aeInput').value.trim().toUpperCase();
+  const dd=document.getElementById('aeDropdown');
+  if (!q){dd.classList.remove('show');return;}
+  const matches=Object.entries(KNOWN)
+    .filter(([t,m])=>(t.includes(q)||m.name.toUpperCase().includes(q))&&!AE_ASSETS.includes(t))
+    .slice(0,10);
+  if (!matches.length){dd.classList.remove('show');return;}
+  dd.innerHTML=matches.map(([t,m])=>
+    `<div class="ae-opt" onmousedown="aeAddTicker('${t}')">
+       <span class="aticker">${t}</span>
+       <span class="aname">${m.name} · ${m.sec}</span>
+     </div>`).join('');
+  dd.classList.add('show');
+}
+
+function hideAeDropdown() {
+  document.getElementById('aeDropdown').classList.remove('show');
+}
+
+function aeKey(e) {
+  if (e.key==='Enter'){e.preventDefault();aeAddFromInput();}
+  if (e.key==='Escape') hideAeDropdown();
+}
+
+function aeAddFromInput() {
+  const val=document.getElementById('aeInput').value.trim().toUpperCase();
+  if (val) aeAddTicker(val);
+}
+
+async function aeAddTicker(ticker) {
+  hideAeDropdown();
+  document.getElementById('aeInput').value='';
+  ticker=ticker.toUpperCase().trim();
+  if (!ticker||AE_ASSETS.includes(ticker)) return;
+  if (AE_ASSETS.length>=8){alert('Máximo de 8 ativos para comparação.');return;}
+  const {map}=window.D;
+  if (!map[ticker]) {
+    const loadEl=document.getElementById('ae-loading');
+    loadEl.textContent=`Carregando ${ticker}...`;
+    loadEl.style.display='inline';
+    try {
+      const raw=await fetchYF(ticker);
+      map[ticker]=parseTicker(raw);
+      if (!META[ticker]&&!KNOWN[ticker]) META[ticker]={name:ticker,tp:'custom',sec:'—'};
+    } catch(e) {
+      loadEl.style.display='none';
+      alert(`Não foi possível carregar "${ticker}". Verifique o ticker e tente novamente.`);
+      return;
+    }
+    loadEl.style.display='none';
+  }
+  AE_ASSETS.push(ticker);
+  renderAeTags();
+  renderAeCharts();
+}
+
+function aeRemove(ticker) {
+  AE_ASSETS=AE_ASSETS.filter(t=>t!==ticker);
+  renderAeTags();
+  renderAeCharts();
+}
+
+function renderAeTags() {
+  document.getElementById('ae-tags').innerHTML=AE_ASSETS.map((t,i)=>{
+    const clr=COLORS[i%COLORS.length];
+    return `<div class="ae-tag" style="background:${clr}1a;color:${clr};border-color:${clr}44">
+      ${t}<button class="rm" onclick="aeRemove('${t}')" title="Remover">×</button></div>`;
+  }).join('');
+}
+
+function renderAeCharts() {
+  const empty=document.getElementById('ae-empty');
+  const output=document.getElementById('ae-output');
+  if (!AE_ASSETS.length){empty.style.display='block';output.style.display='none';return;}
+  empty.style.display='none'; output.style.display='block';
+  const {map}=window.D;
+  const years=sl(TY,AE_PERIOD);
+
+  // Cumulative
+  dc('aeCum');
+  const tipC=td(); tipC.callbacks={label:ctx=>` ${ctx.dataset.label}: ${fmt(ctx.raw)}`};
+  const dsC=AE_ASSETS.map((t,i)=>{
+    const data=map[t]; if(!data) return null;
+    return {label:t,data:cumulative(years.map(y=>data.rets[y]??null)),
+      borderColor:COLORS[i%COLORS.length],backgroundColor:COLORS[i%COLORS.length]+'18',
+      borderWidth:2.5,fill:false,tension:.4,pointRadius:3,pointHoverRadius:6,spanGaps:true};
+  }).filter(Boolean);
+  C.aeCum=new Chart(document.getElementById('aeCumChart'),{
+    type:'line',data:{labels:['Início',...years.map(String)],datasets:dsC},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:AE_ASSETS.length>1,labels:{color:'#94a3b8',font:{size:10.5},boxWidth:13,padding:14}},tooltip:tipC},
+      scales:{x:as(),y:{...as(),min:0,ticks:{...as().ticks,callback:v=>fmt(v)}}}}
+  });
+  document.getElementById('aeCumLeg').innerHTML=dsC.map(ds=>
+    `<div class="litem"><div class="ldot" style="background:${ds.borderColor}"></div>${ds.label}: ${fmt(ds.data[ds.data.length-1])}</div>`
+  ).join('');
+
+  // Annual bar
+  dc('aeAnn');
+  const tipA=td(); tipA.callbacks={label:ctx=>` ${ctx.dataset.label}: ${ctx.raw!=null?(ctx.raw>0?'+':'')+ctx.raw.toFixed(1)+'%':'n/d'}`};
+  const dsA=AE_ASSETS.map((t,i)=>{
+    const data=map[t]; if(!data) return null;
+    return {label:t,data:years.map(y=>data.rets[y]??null),
+      backgroundColor:COLORS[i%COLORS.length]+'99',borderColor:COLORS[i%COLORS.length],
+      borderWidth:1,borderRadius:3,borderSkipped:false};
+  }).filter(Boolean);
+  C.aeAnn=new Chart(document.getElementById('aeAnnChart'),{
+    type:'bar',data:{labels:years.map(String),datasets:dsA},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:AE_ASSETS.length>1,labels:{color:'#94a3b8',font:{size:10.5},boxWidth:13,padding:12}},tooltip:tipA},
+      scales:{x:as(),y:{...as(),ticks:{...as().ticks,callback:v=>`${v>0?'+':''}${v}%`}}}}
+  });
+
+  // DY chart
+  dc('aeDy');
+  const tipD=td(); tipD.callbacks={label:ctx=>` ${ctx.dataset.label}: ${ctx.raw!=null?ctx.raw.toFixed(2)+'%':'n/d'}`};
+  const dsD=AE_ASSETS.map((t,i)=>{
+    const data=map[t]; if(!data) return null;
+    const hasDY=years.some(y=>data.dy[y]!=null&&data.dy[y]>0);
+    if (!hasDY) return null;
+    return {label:t,data:years.map(y=>data.dy[y]??null),
+      borderColor:COLORS[i%COLORS.length],backgroundColor:COLORS[i%COLORS.length]+'22',
+      borderWidth:2,fill:true,tension:.4,pointRadius:3,spanGaps:true};
+  }).filter(Boolean);
+  if (dsD.length) {
+    C.aeDy=new Chart(document.getElementById('aeDyChart'),{
+      type:'line',data:{labels:years.map(y=>`'${String(y).slice(2)}`),datasets:dsD},
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:dsD.length>1,labels:{color:'#94a3b8',font:{size:10.5},boxWidth:13}},tooltip:tipD},
+        scales:{x:as(),y:{...as(),min:0,ticks:{...as().ticks,callback:v=>`${v}%`}}}}
+    });
+  }
+
+  renderAeTable(map, years);
+}
+
+function renderAeTable(map, years) {
+  const avgCDI=mean(years.map(y=>CDI_H[y]).filter(v=>v!=null));
+  const benchM=map[BENCH]?.mRets||[];
+  const cols=AE_ASSETS.map((t,i)=>{
+    const data=map[t]; if(!data) return {t,i,err:true};
+    const validY=years.filter(y=>data.rets[y]!=null);
+    if (validY.length<2) return {t,i,err:true};
+    const mult=validY.reduce((a,y)=>a*(1+data.rets[y]/100),1);
+    const nyrs=validY.length, ret=(mult-1)*100;
+    const cagr=(Math.pow(mult,1/nyrs)-1)*100;
+    const vol=data.mRets.length>=12?std(data.mRets)*Math.sqrt(12):null;
+    const beta=benchM.length>=24?betaFn(data.mRets,benchM):null;
+    const dyArr=years.map(y=>data.dy[y]).filter(v=>v!=null&&v>0);
+    const avgDY=dyArr.length?mean(dyArr):null;
+    const sharpe=vol!=null?(cagr-avgCDI)/vol:null;
+    return {t,i,ret,nyrs,cagr,vol,beta,avgDY,sharpe,dd:data.maxDD};
+  });
+
+  const metrics=[
+    {label:'Anos de dados',fn:c=>c.err?'n/d':`${c.nyrs} anos`},
+    {label:'Retorno Total (Total Return)',fn:c=>c.err?'n/d':`${c.ret>=0?'+':''}${c.ret.toFixed(0)}%`},
+    {label:'CAGR',fn:c=>c.err?'n/d':`${c.cagr.toFixed(2)}%/a`},
+    {label:'Volatilidade',fn:c=>c.err?'n/d':c.vol!=null?`${c.vol.toFixed(1)}%/a`:'n/d'},
+    {label:'Beta',fn:c=>c.err?'n/d':c.beta!=null?c.beta.toFixed(2):'n/d'},
+    {label:'DY Médio',fn:c=>c.err?'n/d':c.avgDY!=null?`${c.avgDY.toFixed(1)}%/a`:'n/d'},
+    {label:'Sharpe',fn:c=>c.err?'n/d':c.sharpe!=null?c.sharpe.toFixed(2):'n/d'},
+    {label:'Max. Drawdown',fn:c=>c.err?'n/d':c.dd!=null?`${c.dd.toFixed(1)}%`:'n/d'},
+  ];
+
+  document.getElementById('ae-table').innerHTML=`
+    <table>
+      <thead><tr>
+        <th>Métrica</th>
+        ${cols.map((c,i)=>`<th class="tc" style="color:${COLORS[i%COLORS.length]}">${c.t}</th>`).join('')}
+      </tr></thead>
+      <tbody>
+        ${metrics.map(m=>`<tr>
+          <td><div class="mn">${m.label}</div></td>
+          ${cols.map(c=>`<td class="tc">${m.fn(c)}</td>`).join('')}
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+// ════════════════════════════════════════════════════════════
+//  TAB NAVIGATION
+// ════════════════════════════════════════════════════════════
+function showTab(name) {
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  document.querySelector(`.tab-btn[data-tab="${name}"]`).classList.add('active');
+}
+
+// ════════════════════════════════════════════════════════════
+//  MAIN INIT
+// ════════════════════════════════════════════════════════════
+async function init() {
+  document.getElementById('loadingOv').style.display='flex';
+  document.getElementById('app').style.display='none';
+
+  const map={};
+  await Promise.all(ALL_T.map(async t=>{
+    try  {map[t]=parseTicker(await fetchYF(t));progress(t,true);}
+    catch(e){console.warn(t,e);map[t]=null;progress(t,false);}
+  }));
+
+  const ok=Object.values(map).filter(Boolean).length;
+  if (ok<4) {
+    document.getElementById('loadingOv').style.display='none';
+    document.getElementById('errorOv').style.display='flex';
+    document.getElementById('eMsg').textContent=
+      `Apenas ${ok} ativo(s) carregados. Verifique sua conexão e tente novamente.`;
+    return;
+  }
+
+  window.D={
+    map,
+    divRets  :groupAvg(map,DIV_T,TY),
+    grwRets  :groupAvg(map,GRW_T,TY),
+    cdiRets  :TY.map(y=>CDI_H[y]??null),
+    benchRets:map[BENCH]?TY.map(y=>map[BENCH].rets[y]??null):null,
+    divDY    :groupDY(map,DIV_T,TY),
+    grwDY    :groupDY(map,GRW_T,TY),
+  };
+
+  // Tab 1
+  updateCompare(15);
+  const [dScore,gScore]=calcRadarScores(map);
+  renderRadar(dScore,gScore);
+  renderScatter(map);
+  renderDonut(map);
+
+  // Tab 2
+  buildPortfolioUI();
+
+  document.getElementById('loadingOv').style.display='none';
+  document.getElementById('app').style.display='block';
+
+  // Period buttons Tab 1
+  document.querySelectorAll('.pbtn[data-p]').forEach(b=>{
+    b.addEventListener('click',()=>{
+      document.querySelectorAll('.pbtn[data-p]').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+      updateCompare(parseInt(b.dataset.p));
+    });
+  });
+}
+
+init();
+</script>
+</body>
+</html>
