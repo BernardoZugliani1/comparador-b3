@@ -337,3 +337,35 @@ body.light-mode .vault-log{background:rgba(240,245,255,.6);}
 .vault-log-item.ok{color:var(--green);}
 .vault-log-item.fail{color:var(--red);}
 .vault-actions{display:flex;gap:10px;flex-wrap:wrap;}
+
+/* ── DIVIDEND TABLE ─────────────────────────────────────── */
+.div-table{width:100%;border-collapse:collapse;font-size:.82rem;}
+.div-table th{padding:7px 12px;text-align:left;color:var(--txt3);font-weight:600;font-size:.73rem;border-bottom:1px solid var(--border);white-space:nowrap;}
+.div-table td{padding:8px 12px;border-bottom:1px solid rgba(82,108,200,.07);vertical-align:middle;}
+.div-table tbody tr:hover td{background:rgba(82,108,200,.04);}
+.div-table tfoot td{border-bottom:none;border-top:1px solid var(--border2);padding-top:10px;}
+.div-ticker{font-weight:700;color:var(--txt);font-family:monospace;font-size:.84rem;margin-right:6px;}
+.div-name{font-size:.74rem;color:var(--txt3);}
+.div-num{text-align:right;white-space:nowrap;}
+.div-bar-wrap{height:5px;background:rgba(34,197,94,.12);border-radius:100px;overflow:hidden;min-width:60px;}
+.div-bar-fill{height:100%;background:var(--green);border-radius:100px;transition:width .5s ease;}
+
+/* ── REINVEST PANEL ─────────────────────────────────────── */
+.reinvest-panel{display:flex;flex-direction:column;gap:5px;}
+.reinvest-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;}
+.reinvest-label{display:flex;align-items:flex-start;gap:10px;flex:1;min-width:0;}
+.reinvest-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;margin-top:5px;}
+.reinvest-title{font-weight:700;color:var(--txt);font-size:.9rem;}
+.reinvest-sub{font-size:.73rem;color:var(--txt3);margin-top:2px;}
+.reinvest-val{text-align:right;flex-shrink:0;}
+.reinvest-val>div:first-child{font-size:1.1rem;font-weight:800;}
+.reinvest-pct{font-size:.75rem;color:var(--txt3);}
+.reinvest-bar-wrap{height:8px;background:rgba(82,108,200,.1);border-radius:100px;overflow:hidden;margin:4px 0 2px;}
+.reinvest-bar-fill{height:100%;border-radius:100px;transition:width .6s ease;}
+.reinvest-gain-box{margin-top:18px;padding:14px 18px;border-radius:12px;text-align:center;}
+.reinvest-gain-box.pos{background:rgba(34,197,94,.07);border:1px solid rgba(34,197,94,.2);}
+.reinvest-gain-box.neg{background:rgba(239,68,68,.07);border:1px solid rgba(239,68,68,.18);}
+.reinvest-gain-label{font-size:.76rem;color:var(--txt3);margin-bottom:4px;}
+.reinvest-gain-val{font-size:1.4rem;font-weight:900;color:var(--green);}
+.reinvest-gain-box.neg .reinvest-gain-val{color:var(--red);}
+.reinvest-gain-sub{font-size:.73rem;color:var(--txt3);margin-top:3px;}

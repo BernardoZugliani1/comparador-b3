@@ -21,13 +21,13 @@ const CDI_H = {
   2009:9.88, 2010:9.77, 2011:11.60,2012:8.40, 2013:8.06,
   2014:10.81,2015:13.24,2016:14.00, 2017:9.93, 2018:6.42,
   2019:5.96, 2020:2.76, 2021:4.42,  2022:12.39,2023:11.72,
-  2024:10.65,2025:12.38
+  2024:10.81,2025:14.32
 };
 const IPCA_H = {
   2009:4.31, 2010:5.91, 2011:6.50, 2012:5.84, 2013:5.91,
   2014:6.41, 2015:10.67,2016:6.29, 2017:2.95, 2018:3.75,
   2019:4.31, 2020:4.52, 2021:10.06,2022:5.79, 2023:4.62,
-  2024:4.83, 2025:5.48
+  2024:4.83, 2025:4.26
 };
 const EVENTOS = [
   {y:2008,label:'Crise 2008'},{y:2015,label:'Recessão BR'},
@@ -424,7 +424,7 @@ function parseTicker(raw) {
 //  MATH
 // ════════════════════════════════════════════════════════════
 const mean = a => a.reduce((s,v)=>s+v,0) / a.length;
-const std  = a => { const m=mean(a); return Math.sqrt(a.reduce((s,v)=>s+(v-m)**2,0)/a.length); };
+const std  = a => { if(a.length<2) return 0; const m=mean(a); return Math.sqrt(a.reduce((s,v)=>s+(v-m)**2,0)/(a.length-1)); };
 
 function betaFn(sR, bR) {
   const n = Math.min(sR.length, bR.length);
@@ -1038,6 +1038,7 @@ function runBacktest() {
   document.getElementById('bt-output').style.display='block';
   renderBtMetrics({years,pRets,cdiRets,n:BT_PERIOD});
   renderBtCharts({years,pRets,cdiRets,benchRets,normalized});
+  renderBtDividends({years,normalized,map,pRets});
   document.getElementById('dca-output').style.display='none';
   document.getElementById('multi-output').style.display='none';
   setTimeout(()=>document.getElementById('bt-output').scrollIntoView({behavior:'smooth',block:'start'}),80);
@@ -1116,6 +1117,153 @@ function renderBtCharts({years,pRets,cdiRets,benchRets,normalized}) {
     options:{responsive:true,maintainAspectRatio:false,
       plugins:{legend:{display:false},tooltip:{...td(),callbacks:{label:ctx=>` Drawdown: ${ctx.raw.toFixed(1)}%`}}},
       scales:{x:as(),y:{...as(),ticks:{...as().ticks,callback:v=>`${v.toFixed(0)}%`}}}}});
+}
+
+// ════════════════════════════════════════════════════════════
+//  TAB 2 — DIVIDEND INCOME + REINVEST COMPARISON
+// ════════════════════════════════════════════════════════════
+function renderBtDividends({years, normalized, map, pRets}) {
+  const n = years.length;
+
+  // ── Por ticker: preço puro via yearNom (sem reinvestimento), renda de dividendos acumulada ──
+  const tickerDivs = normalized.map(({ticker, weight}) => {
+    const alloc = 10000 * weight / 100;
+    let value = alloc;
+    let totalDiv = 0;
+    const dyVals = [];
+    const nomPx = map[ticker]?.yearNom ?? map[ticker]?.yearPx ?? {};
+    for (const y of years) {
+      const dy = map[ticker]?.dy?.[y] ?? null;
+      // Retorno de preço puro: usa yearNom (nominal) entre anos consecutivos
+      const prevY = y - 1;
+      const p0 = nomPx[prevY], p1 = nomPx[y];
+      const priceRet = (p0 && p1 && p0 > 0) ? (p1/p0 - 1)*100 : (map[ticker]?.rets?.[y] ?? 0) - (dy ?? 0);
+      const divIncome = value * (dy ?? 0) / 100;
+      totalDiv += divIncome;
+      if (dy != null) dyVals.push(dy);
+      value *= (1 + priceRet / 100);
+    }
+    const avgDY = dyVals.length ? mean(dyVals) : 0;
+    return {ticker, weight, totalDiv, avgDY, alloc};
+  });
+
+  const totalDivIncome = tickerDivs.reduce((s, t) => s + t.totalDiv, 0);
+  const maxDiv = Math.max(...tickerDivs.map(t => t.totalDiv), 1);
+
+  // ── Portfolio sem reinvestimento: valorização price-only + caixa de dividendos ──
+  let portValue = 10000;
+  let cashDivs  = 0;
+  for (let i = 0; i < years.length; i++) {
+    const y = years[i];
+    // Retorno de preço puro: média ponderada de (nominalPx[y]/nominalPx[y-1]-1)
+    let tw = 0, tpr = 0, tdy = 0;
+    for (const {ticker, weight} of normalized) {
+      const dy = map[ticker]?.dy?.[y] ?? 0;
+      const nomPx = map[ticker]?.yearNom ?? map[ticker]?.yearPx ?? {};
+      const p0 = nomPx[y-1], p1 = nomPx[y];
+      const priceRet = (p0 && p1 && p0 > 0) ? (p1/p0 - 1)*100 : (map[ticker]?.rets?.[y] ?? 0) - dy;
+      tw += weight; tpr += weight * priceRet; tdy += weight * dy;
+    }
+    const portPriceRet = tw > 0 ? tpr / tw : 0;
+    const portDY       = tw > 0 ? tdy / tw : 0;
+    cashDivs  += portValue * portDY / 100;
+    portValue *= (1 + portPriceRet / 100);
+  }
+
+  const cumPRets    = cumulative(pRets);
+  const withReinvest        = cumPRets[cumPRets.length - 1];
+  const withoutReinvestTotal = portValue + cashDivs;
+  const reinvestGain = withReinvest - withoutReinvestTotal;
+  const withPct     = ((withReinvest / 10000 - 1) * 100).toFixed(1);
+  const withoutPct  = ((withoutReinvestTotal / 10000 - 1) * 100).toFixed(1);
+  const gainPct     = reinvestGain > 0
+    ? ((reinvestGain / withoutReinvestTotal) * 100).toFixed(1)
+    : '0.0';
+  const maxBar = Math.max(withReinvest, withoutReinvestTotal);
+
+  // ── Tabela de dividendos por ativo ──
+  const sorted = [...tickerDivs].sort((a, b) => b.totalDiv - a.totalDiv);
+  document.getElementById('btDivSubtitle').textContent =
+    `Sobre R$10.000 investidos — ${n} anos`;
+  document.getElementById('btDivTable').innerHTML = `
+    <div style="overflow-x:auto;padding:0 4px">
+      <table class="div-table">
+        <thead><tr>
+          <th>Ativo</th><th>Peso</th><th>DY Médio</th>
+          <th colspan="2">Dividendos Recebidos</th>
+          <th>% da Renda</th>
+        </tr></thead>
+        <tbody>
+          ${sorted.map(({ticker, weight, totalDiv, avgDY}) => `
+          <tr>
+            <td><span class="div-ticker">${ticker}</span>
+                <span class="div-name">${META[ticker]?.name ?? ''}</span></td>
+            <td class="div-num">${weight.toFixed(1)}%</td>
+            <td class="div-num" style="color:var(--green)">${avgDY.toFixed(1)}%</td>
+            <td style="width:80px">
+              <div class="div-bar-wrap">
+                <div class="div-bar-fill" style="width:${totalDivIncome>0?(totalDiv/maxDiv*100).toFixed(0):0}%"></div>
+              </div>
+            </td>
+            <td class="div-num" style="color:var(--txt);font-weight:600">${fmt(totalDiv)}</td>
+            <td class="div-num" style="color:var(--txt3)">${totalDivIncome>0?(totalDiv/totalDivIncome*100).toFixed(1):0}%</td>
+          </tr>`).join('')}
+        </tbody>
+        <tfoot><tr>
+          <td colspan="3" style="font-weight:700;color:var(--txt)">Total</td>
+          <td></td>
+          <td class="div-num" style="color:var(--green);font-weight:800">${fmt(totalDivIncome)}</td>
+          <td class="div-num" style="color:var(--txt2);font-weight:700">100%</td>
+        </tr></tfoot>
+      </table>
+    </div>`;
+
+  // ── Painel reinvestir vs não reinvestir ──
+  document.getElementById('btReinvestPanel').innerHTML = `
+    <div class="reinvest-panel">
+      <div class="reinvest-row">
+        <div class="reinvest-label">
+          <span class="reinvest-dot" style="background:var(--green)"></span>
+          <div>
+            <div class="reinvest-title">Com Reinvestimento</div>
+            <div class="reinvest-sub">Dividendos reaplicados automaticamente (retorno ajustado)</div>
+          </div>
+        </div>
+        <div class="reinvest-val">
+          <div style="color:var(--green)">${fmt(withReinvest)}</div>
+          <div class="reinvest-pct">+${withPct}%</div>
+        </div>
+      </div>
+      <div class="reinvest-bar-wrap">
+        <div class="reinvest-bar-fill" style="width:${(withReinvest/maxBar*100).toFixed(1)}%;background:var(--green)"></div>
+      </div>
+
+      <div class="reinvest-row" style="margin-top:14px">
+        <div class="reinvest-label">
+          <span class="reinvest-dot" style="background:var(--amber)"></span>
+          <div>
+            <div class="reinvest-title">Sem Reinvestimento</div>
+            <div class="reinvest-sub">Valorização ${fmt(portValue)} <span style="color:var(--txt3)">+</span> Dividendos em caixa ${fmt(cashDivs)}</div>
+          </div>
+        </div>
+        <div class="reinvest-val">
+          <div style="color:var(--amber)">${fmt(withoutReinvestTotal)}</div>
+          <div class="reinvest-pct">+${withoutPct}%</div>
+        </div>
+      </div>
+      <div class="reinvest-bar-wrap">
+        <div style="display:flex;height:100%;border-radius:100px;overflow:hidden">
+          <div style="width:${(portValue/maxBar*100).toFixed(1)}%;background:var(--amber)"></div>
+          <div style="width:${(cashDivs/maxBar*100).toFixed(1)}%;background:rgba(245,158,11,.32)"></div>
+        </div>
+      </div>
+
+      <div class="reinvest-gain-box ${reinvestGain>=0?'pos':'neg'}">
+        <div class="reinvest-gain-label">Ganho extra reinvestindo os dividendos</div>
+        <div class="reinvest-gain-val">${reinvestGain>=0?'+':''}${fmt(reinvestGain)}</div>
+        <div class="reinvest-gain-sub">${reinvestGain>=0?'+':''}${gainPct}% sobre a estratégia sem reinvestimento</div>
+      </div>
+    </div>`;
 }
 
 // ════════════════════════════════════════════════════════════
