@@ -6,7 +6,7 @@
 //  CONSTANTS
 // ════════════════════════════════════════════════════════════
 // ── Portfólios de Renda Passiva ───────────────────────────
-const DIVSTOCK_T = ['EGIE3','TRPL4','TAEE11','SAPR11','CSMG3','VIVT3','BBSE3','ITUB4']; // Ações Dividendos
+const DIVSTOCK_T = ['EGIE3','ISAE4','TAEE11','SAPR11','CSMG3','VIVT3','BBSE3','ITUB4']; // Ações Dividendos
 const FII_T      = ['HGLG11','KNRI11','VISC11','BTLG11','XPML11'];                      // FIIs de Tijolo
 const ETF_ACC_T  = ['BOVA11','IVVB11','DIVO11','DIVD11','SMAL11'];                      // ETFs de Acúmulo
 const BENCH      = 'BOVA11';
@@ -1977,17 +1977,30 @@ const STATIC_DATA_META = ${JSON.stringify(meta)};
 }
 
 // ── Atualiza tickers stale em background sem bloquear UI ─────
-async function _bgRefresh(map) {
-  for(const t of ALL_T){
-    if(cacheGet(t)) continue; // ainda fresco, pula
+async function _bgRefresh(map, targets) {
+  const toFetch = targets ?? ALL_T.filter(t => !cacheGet(t));
+  let updated = false;
+  for(const t of toFetch){
     await new Promise(r=>setTimeout(r,300)); // espaça as requisições
     try{
       const raw=await fetchYF(t);
       const parsed=parseTicker(raw);
       cacheSet(t,parsed);
       map[t]=parsed;
+      if(window.D) window.D.map[t]=parsed;
       vaultSave({[t]:parsed});
+      updated=true;
     }catch(e){/* silent — offline ou rate limit */}
+  }
+  // Re-renderiza com dados completos
+  if(updated && window.D){
+    window.D.divRets  = groupAvg(window.D.map, DIVSTOCK_T, TY);
+    window.D.fiiRets  = groupAvg(window.D.map, FII_T,      TY);
+    window.D.benchRets= window.D.map[BENCH] ? TY.map(y=>window.D.map[BENCH].rets[y]??null) : null;
+    window.D.divDY    = groupDY(window.D.map, DIVSTOCK_T, TY);
+    window.D.fiiDY    = groupDY(window.D.map, FII_T,      TY);
+    updateMainView(CURR_PERIOD);
+    console.log(`🔄 Gráficos atualizados após background fetch (${toFetch.length} tickers).`);
   }
 }
 
@@ -2002,29 +2015,31 @@ async function init() {
     return;
   }
 
-  // ── 1. Caminho rápido: todos os tickers no cache ou vault? ──
+  // ── 1. Coletar tudo disponível no cache/vault (parcial OK) ──
   const map={};
-  let allInstant=true;
+  const missing=[];
   for(const t of ALL_T){
     const d=cacheGet(t)??cacheGetStale(t)??vaultGet(t);
-    if(d){ map[t]=d; } else { allInstant=false; break; }
+    if(d){ map[t]=d; } else { missing.push(t); }
   }
 
-  if(allInstant){
-    // Renderiza imediatamente — sem loading screen
+  const avail=Object.values(map).filter(Boolean).length;
+
+  if(avail>=4){
+    // Boot imediato — sem loading screen, mesmo com dados parciais
     bootApp(map);
-    // Atualiza dados vencidos em segundo plano
-    _bgRefresh(map);
-    console.log('⚡ Carga instantânea do cache — Comparador B3 pronto.');
+    console.log(`⚡ Carga instantânea (${avail}/${ALL_T.length}) — buscando ${missing.length} tickers ausentes em segundo plano.`);
+    if(missing.length>0) _bgRefresh(map, missing);
     return;
   }
 
-  // ── 2. Primeiro acesso: loading screen + fetch da rede ──────
+  // ── 2. Primeira visita sem dados: loading screen + fetch ──────
   document.getElementById('loadingOv').style.display='flex';
   document.getElementById('app').style.display='none';
   document.getElementById('ptxt').textContent=`0 de ${totalN} ativos`;
 
   await Promise.all(ALL_T.map(async t=>{
+    if(map[t]){ progress(t,true); return; } // já tinha
     try{map[t]=await loadTicker(t);progress(t,true);}
     catch(e){console.warn(t,e);map[t]=null;progress(t,false);}
   }));
