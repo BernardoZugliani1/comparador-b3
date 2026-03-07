@@ -5,14 +5,12 @@
 // ════════════════════════════════════════════════════════════
 //  CONSTANTS
 // ════════════════════════════════════════════════════════════
-// ── Portfólios principais (foco da análise) ──────────────
-const DIV_T  = ['EGIE3','TRPL4','TAEE11','SAPR11','CSMG3','VIVT3','BBSE3','ITUB4'];  // Renda B3
-const GRW_T  = ['EQTL3','RADL3','TOTS3','ARZZ3','LREN3','RENT3','SBSP3','MULT3'];    // Crescimento B3
-// ── Portfólio auxiliar (referência BofA 2026) ────────────
-const UNF7_T = ['PETR4','VALE3','JBSS3','BBAS3','ABEV3','BBDC4','GGBR4'];            // Unforgettable 7
-const BENCH  = 'BOVA11';
-const ETF_BENCH = ['IVVB11','SMAL11'];
-const ALL_T  = [...DIV_T,...GRW_T,...UNF7_T,BENCH,...ETF_BENCH];
+// ── Portfólios de Renda Passiva ───────────────────────────
+const DIVSTOCK_T = ['EGIE3','TRPL4','TAEE11','SAPR11','CSMG3','VIVT3','BBSE3','ITUB4']; // Ações Dividendos
+const FII_T      = ['HGLG11','KNRI11','VISC11','BTLG11','XPML11'];                      // FIIs de Tijolo
+const ETF_ACC_T  = ['BOVA11','IVVB11','DIVO11','DIVD11','SMAL11'];                      // ETFs de Acúmulo
+const BENCH      = 'BOVA11';
+const ALL_T      = [...DIVSTOCK_T, ...FII_T, ...ETF_ACC_T];
 const LAST_Y = new Date().getFullYear() - 1;
 const TY     = Array.from({length:15},(_,i)=>LAST_Y-14+i);
 const FETCH_FALLBACKS = {};
@@ -61,6 +59,9 @@ const META = {
   ABEV3: {name:'Ambev',              tp:'grw',sec:'Bebidas'},
   BBDC4: {name:'Bradesco',           tp:'grw',sec:'Bancos'},
   GGBR4: {name:'Gerdau',             tp:'grw',sec:'Siderurgia'},
+  // ── ETFs de Acúmulo ───────────────────────────────────
+  DIVO11:{name:'Trend ETF Dividendos', tp:'etf',sec:'ETF Dividendos'},
+  DIVD11:{name:'SPDR S&P Dividends',   tp:'etf',sec:'ETF Dividendos'},
   // ── Benchmark ─────────────────────────────────────────
   BOVA11:{name:'BOVA11 (Ibovespa)',  tp:'idx',sec:'ETF Índice'},
   // ── Legacy (mantido para KNOWN / Explorador) ──────────
@@ -72,6 +73,8 @@ const KNOWN = Object.assign({}, META, {
   IVVB11:{name:'iShares S&P 500 (USD→BRL)', tp:'etf',sec:'ETF Global'},
   SMAL11:{name:'iShares Small Cap B3',       tp:'etf',sec:'ETF Índice'},
   HASH11:{name:'Hashdex Nasdaq Cripto',      tp:'etf',sec:'ETF Cripto'},
+  DIVO11:{name:'Trend ETF Dividendos',       tp:'etf',sec:'ETF Dividendos'},
+  DIVD11:{name:'SPDR S&P Dividends',         tp:'etf',sec:'ETF Dividendos'},
   // ── FIIs ──
   MXRF11:{name:'Maxi Renda',          tp:'fii',sec:'FII Papel'},
   HGLG11:{name:'CSHG Logística',      tp:'fii',sec:'FII Tijolo'},
@@ -214,7 +217,8 @@ let SHOW_CDI     = true;
 let SHOW_IPCA    = false;
 let SHOW_IVVB11  = false;
 let SHOW_SMAL11  = false;
-let SHOW_UNF7    = false;
+let SHOW_FII     = true;
+let SHOW_ETF     = true;
 let BT_PERIOD    = 5;
 const BT_WEIGHTS = {};
 let AE_ASSETS    = [];
@@ -292,12 +296,9 @@ function setTheme(mode) {
   localStorage.setItem('b3_theme', mode);
   // Re-render charts to apply theme colors
   if (window.D) {
-    updateCompare(CURR_PERIOD);
-    const [ds, gs] = calcRadarScores(window.D.map);
-    renderRadar(ds, gs);
-    renderScatter(window.D.map);
-    renderDonut(window.D.map);
-    renderCorrelation(window.D.map);
+    updateMainView(CURR_PERIOD);
+    const activeIncome = document.getElementById('tab-income')?.classList.contains('active');
+    if (activeIncome) updateIncomeTab(INC_PERIOD);
   }
 }
 function toggleTheme() {
@@ -558,379 +559,389 @@ function tpBadge(tp) {
 }
 
 // ════════════════════════════════════════════════════════════
-//  TAB 1 — GRÁFICOS
+//  TAB 1 — RENDA PASSIVA COMPARATIVO
 // ════════════════════════════════════════════════════════════
-function renderCum({years,n,divRets,grwRets,unf7Rets,cdiRets,benchRets,ipcaRets,ivvb11Rets,smal11Rets}) {
+function renderMainCum({years, n, divRets, fiiRets, cdiRets, ipcaRets, map}) {
   dc('cum');
-  const dC=cumulative(divRets), gC=cumulative(grwRets);
-  const tip=td(); tip.callbacks={label:ctx=>` ${ctx.dataset.label}: ${fmt(ctx.raw)}`};
-  const labels=cumLabels(n);
-  const datasets=[
-    {label:'Renda B3',data:dC,borderColor:'#22c55e',backgroundColor:'rgba(34,197,94,.07)',
-     borderWidth:2.5,fill:true,tension:.4,pointRadius:3,pointHoverRadius:6,pointBackgroundColor:'#22c55e'},
-    {label:'Crescimento B3',data:gC,borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.07)',
-     borderWidth:2.5,fill:true,tension:.4,pointRadius:3,pointHoverRadius:6,pointBackgroundColor:'#f59e0b'},
+  const labels = cumLabels(n);
+  const tip = td(); tip.callbacks = {label: ctx => ` ${ctx.dataset.label}: ${fmt(ctx.raw)}`};
+  const datasets = [
+    {label:'Ações Dividendos', data:cumulative(divRets), borderColor:'#526cc8',
+     backgroundColor:'rgba(82,108,200,.08)', borderWidth:2.5, fill:true, tension:.4,
+     pointRadius:2, pointHoverRadius:6, pointBackgroundColor:'#526cc8'},
   ];
-  if (unf7Rets) {
-    const uC=cumulative(unf7Rets);
-    datasets.push({label:'Unforget. 7 (BofA)',data:uC,borderColor:'#ec4899',backgroundColor:'rgba(236,72,153,.04)',
-      borderWidth:2,borderDash:[5,3],fill:false,tension:.4,pointRadius:2,spanGaps:true,pointBackgroundColor:'#ec4899'});
+  if (SHOW_FII && fiiRets) {
+    const safeF = fiiRets.map(v => v ?? 0);
+    datasets.push({label:'FIIs de Tijolo', data:cumulative(safeF),
+      borderColor:'#10b981', backgroundColor:'rgba(16,185,129,.07)', borderWidth:2.5,
+      fill:true, tension:.4, pointRadius:2, pointHoverRadius:6, pointBackgroundColor:'#10b981'});
+  }
+  const etfColors = {BOVA11:'#8b8fa8', IVVB11:'#f59e0b', DIVO11:'#f97316', DIVD11:'#a78bfa', SMAL11:'#06b6d4'};
+  if (SHOW_ETF) {
+    for (const t of ETF_ACC_T) {
+      if (!map[t]) continue;
+      if (t === 'IVVB11' && !SHOW_IVVB11) continue;
+      if (t === 'SMAL11' && !SHOW_SMAL11) continue;
+      const eRets = years.map(y => map[t].rets[y] ?? null);
+      if (eRets.filter(v=>v!=null).length < 2) continue;
+      const safe = eRets.map(v => v ?? 0);
+      datasets.push({label:t, data:cumulative(safe), borderColor:etfColors[t]||'#ccc',
+        borderWidth:1.8, borderDash:[5,3], fill:false, tension:.4,
+        pointRadius:1, spanGaps:true, pointBackgroundColor:etfColors[t]||'#ccc'});
+    }
   }
   if (cdiRets) {
-    const cC=cumulative(cdiRets);
-    datasets.push({label:'CDI',data:cC,borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,.04)',
-      borderWidth:2,borderDash:[6,3],fill:true,tension:.4,pointRadius:2,pointBackgroundColor:'#3b82f6'});
-  }
-  if (benchRets) {
-    const bC=cumulative(benchRets);
-    datasets.push({label:'BOVA11',data:bC,borderColor:'#a855f7',backgroundColor:'rgba(168,85,247,.04)',
-      borderWidth:2,borderDash:[3,3],fill:false,tension:.4,pointRadius:2,pointBackgroundColor:'#a855f7'});
+    datasets.push({label:'CDI', data:cumulative(cdiRets), borderColor:'#64748b',
+      borderWidth:1.8, borderDash:[4,4], fill:false, tension:.4,
+      pointRadius:0, spanGaps:true});
   }
   if (ipcaRets) {
-    const iC=cumulative(ipcaRets);
-    datasets.push({label:'IPCA',data:iC,borderColor:'#ef4444',backgroundColor:'rgba(239,68,68,.04)',
-      borderWidth:1.5,borderDash:[4,4],fill:false,tension:.4,pointRadius:2,pointBackgroundColor:'#ef4444'});
+    datasets.push({label:'IPCA', data:cumulative(ipcaRets.map(v=>v??0)), borderColor:'#94a3b8',
+      borderWidth:1.5, borderDash:[2,4], fill:false, tension:.4, pointRadius:0, spanGaps:true});
   }
-  if (ivvb11Rets) {
-    const vC=cumulative(ivvb11Rets);
-    datasets.push({label:'IVVB11',data:vC,borderColor:'#06b6d4',backgroundColor:'rgba(6,182,212,.04)',
-      borderWidth:1.5,borderDash:[5,3],fill:false,tension:.4,pointRadius:2,spanGaps:true});
-  }
-  if (smal11Rets) {
-    const sC=cumulative(smal11Rets);
-    datasets.push({label:'SMAL11',data:sC,borderColor:'#f97316',backgroundColor:'rgba(249,115,22,.04)',
-      borderWidth:1.5,borderDash:[5,3],fill:false,tension:.4,pointRadius:2,spanGaps:true});
-  }
-  C.cum = new Chart(document.getElementById('cumChart'),{
-    type:'line',data:{labels,datasets},
-    options:{responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:false},tooltip:tip},
-      scales:{x:as(),y:{...as(),min:0,ticks:{...as().ticks,callback:v=>fmt(v)}}}}
-  });
-  document.getElementById('cumLeg').innerHTML = datasets.map(ds=>{
-    const last=ds.data[ds.data.length-1];
-    return `<div class="litem"><div class="ldot" style="background:${ds.borderColor}"></div>${ds.label}: ${fmt(last)}</div>`;
-  }).join('');
-}
-
-function renderAnn({years,divRets,grwRets}) {
-  dc('ann');
-  const tip=td(); tip.callbacks={label:ctx=>` ${ctx.dataset.label}: ${ctx.raw>0?'+':''}${ctx.raw!=null?ctx.raw.toFixed(1):'n/d'}%`};
-  C.ann = new Chart(document.getElementById('annChart'),{
-    type:'bar',
-    data:{labels:years.map(String),datasets:[
-      {label:'Renda B3',data:divRets,
-       backgroundColor:divRets.map(v=>v==null?'transparent':v>=0?'rgba(34,197,94,.72)':'rgba(239,68,68,.5)'),
-       borderColor:divRets.map(v=>v==null?'transparent':v>=0?'#22c55e':'#ef4444'),
-       borderWidth:1,borderRadius:4,borderSkipped:false,barPercentage:.5},
-      {label:'Crescimento B3',data:grwRets,
-       backgroundColor:grwRets.map(v=>v==null?'transparent':v>=0?'rgba(245,158,11,.65)':'rgba(239,68,68,.35)'),
-       borderColor:grwRets.map(v=>v==null?'transparent':v>=0?'#f59e0b':'#ef4444'),
-       borderWidth:1,borderRadius:4,borderSkipped:false,barPercentage:.5},
-    ]},
-    options:{responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:false},tooltip:tip},
-      scales:{x:as(),y:{...as(),ticks:{...as().ticks,callback:v=>`${v>0?'+':''}${v}%`}}}}
+  const ax = as(), ac = isLight();
+  C.cum = new Chart(document.getElementById('chartMainCum').getContext('2d'), {
+    type:'line', plugins:[eventsPlugin],
+    data:{labels, datasets},
+    options:{responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:ac?'#374151':'#e2e8f0',font:{size:11}}},
+        tooltip:tip, eventsPlugin:{show:SHOW_EVENTS}},
+      scales:{x:{...ax}, y:{...ax, min:0, ticks:{...ax.ticks,callback:v=>`R$${(v/1000).toFixed(0)}k`}}}}
   });
 }
 
-function renderDY({years,divDY,grwDY}) {
-  dc('dy');
-  const labels=years.map(y=>`'${String(y).slice(2)}`);
-  const tip=td(); tip.callbacks={label:ctx=>` ${ctx.dataset.label}: ${ctx.raw!=null?ctx.raw.toFixed(2):'n/d'}%`};
-  C.dy = new Chart(document.getElementById('dyChart'),{
-    type:'line',
-    data:{labels,datasets:[
-      {label:'Renda B3',data:divDY,borderColor:'#22c55e',backgroundColor:'rgba(34,197,94,.18)',
-       borderWidth:2,fill:true,tension:.4,pointRadius:3,pointBackgroundColor:'#22c55e',spanGaps:true},
-      {label:'Crescimento B3',data:grwDY,borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.12)',
-       borderWidth:2,fill:true,tension:.4,pointRadius:3,pointBackgroundColor:'#f59e0b',spanGaps:true},
-    ]},
-    options:{responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:false},tooltip:tip},
-      scales:{x:as(),y:{...as(),min:0,ticks:{...as().ticks,callback:v=>`${v}%`}}}}
-  });
-}
-
-function renderRadar(divScore, grwScore) {
-  dc('radar');
-  const sc=arr=>arr.map(v=>Math.max(0,Math.min(100,v)));
-  C.radar = new Chart(document.getElementById('radarChart'),{
-    type:'radar',
-    data:{labels:['Retorno Total','Consistência','Dividendos','Baixo Risco','Previsibilidade','Liquidez'],
-      datasets:[
-        {label:'Renda B3',data:sc(divScore),borderColor:'#22c55e',backgroundColor:'rgba(34,197,94,.15)',
-         borderWidth:2,pointBackgroundColor:'#22c55e',pointRadius:4},
-        {label:'Crescimento B3',data:sc(grwScore),borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.12)',
-         borderWidth:2,pointBackgroundColor:'#f59e0b',pointRadius:4},
-      ]},
-    options:{responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:false},tooltip:td()},
-      scales:{r:{min:0,max:100,
-        ticks:{color:isLight()?'#475569':'#475569',backdropColor:'transparent',stepSize:25,font:{size:9}},
-        grid:{color:'rgba(82,108,200,.12)'},angleLines:{color:'rgba(82,108,200,.12)'},
-        pointLabels:{color:isLight()?'#475569':'#94a3b8',font:{size:10.5}}}}}
-  });
-}
-
-function renderDist({divRets,grwRets}) {
-  dc('dist');
-  const bins=[[-Infinity,-20],[-20,-10],[-10,0],[0,10],[10,20],[20,30],[30,50],[50,Infinity]];
-  const labels=['<-20%','-20~-10','-10~0','0~10','10~20','20~30','30~50','>50%'];
-  const cnt=(arr,lo,hi)=>arr.filter(v=>v!=null&&v>=lo&&v<hi).length;
-  const tip=td(); tip.callbacks={label:ctx=>` ${ctx.dataset.label}: ${ctx.raw} ano(s)`};
-  C.dist = new Chart(document.getElementById('distChart'),{
-    type:'bar',
-    data:{labels,datasets:[
-      {label:'Renda B3',data:bins.map(([lo,hi])=>cnt(divRets,lo,hi)),
-       backgroundColor:'rgba(34,197,94,.68)',borderColor:'#22c55e',borderWidth:1,borderRadius:3,barPercentage:.7},
-      {label:'Crescimento B3',data:bins.map(([lo,hi])=>cnt(grwRets,lo,hi)),
-       backgroundColor:'rgba(245,158,11,.62)',borderColor:'#f59e0b',borderWidth:1,borderRadius:3,barPercentage:.7},
-    ]},
-    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:false},tooltip:tip},
-      scales:{x:{...as(),ticks:{...as().ticks,stepSize:1,callback:v=>`${v}×`}},y:{...as(),ticks:{...as().ticks,font:{size:9.5}}}}}
-  });
-}
-
-function renderScatter(map) {
-  dc('scatter');
-  function pt(t) {
-    const data=map[t]; if(!data) return null;
-    const allR=TY.map(y=>data.rets[y]).filter(v=>v!=null);
-    if (allR.length<3) return null;
-    const tot=TY.reduce((a,y)=>a*(data.rets[y]!=null?1+data.rets[y]/100:1),1);
-    const vol=data.mRets.length>=12?std(data.mRets)*Math.sqrt(12):null;
-    if (!vol) return null;
-    return {x:+vol.toFixed(1), y:+((tot-1)*100).toFixed(1), label:t};
-  }
-  const tip=td(); tip.callbacks={title:ctx=>ctx[0].raw.label,label:ctx=>[` Vol: ${ctx.raw.x}%/a`,` Ret: ${ctx.raw.y>0?'+':''}${ctx.raw.y}%`]};
-  C.scatter = new Chart(document.getElementById('scatterChart'),{
-    type:'scatter',
-    data:{datasets:[
-      {label:'Renda B3',data:DIV_T.map(pt).filter(Boolean),backgroundColor:'rgba(34,197,94,.75)',borderColor:'#22c55e',borderWidth:2,pointRadius:9,pointHoverRadius:12},
-      {label:'Crescimento B3',data:GRW_T.map(pt).filter(Boolean),backgroundColor:'rgba(245,158,11,.72)',borderColor:'#f59e0b',borderWidth:2,pointRadius:9,pointHoverRadius:12},
-      {label:'Unforget. 7',data:UNF7_T.map(pt).filter(Boolean),backgroundColor:'rgba(236,72,153,.65)',borderColor:'#ec4899',borderWidth:2,pointRadius:8,pointHoverRadius:11},
-    ]},
-    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:tip},
-      scales:{
-        x:{...as(),title:{display:true,text:'Volatilidade Anualizada (%)',color:isLight()?'#475569':'#64748b',font:{size:10.5}},ticks:{...as().ticks,callback:v=>`${v}%`}},
-        y:{...as(),title:{display:true,text:'Retorno Total (%)',color:isLight()?'#475569':'#64748b',font:{size:10.5}},ticks:{...as().ticks,callback:v=>`${v>0?'+':''}${v}%`}}}}
-  });
-}
-
-function renderDonut(map) {
-  dc('donut');
-  const secs={};
-  const colors={'Energia Elétrica':'#22c55e','Saneamento':'#a855f7','Bancos':'#3b82f6',
-    'Mineração':'#f59e0b','Petróleo':'#ef4444','Industrial':'#06b6d4','Mobilidade':'#f97316',
-    'Logística':'#eab308','Varejo':'#8b5cf6','E-commerce':'#ec4899','Seguros':'#14b8a6',
-    'Telecom':'#6366f1','Alimentos':'#f43f5e'};
-  DIV_T.forEach(t=>{ const s=META[t]?.sec||'Outro'; secs[s]=(secs[s]||0)+1; });
-  const keys=Object.keys(secs);
-  C.donut = new Chart(document.getElementById('donutChart'),{
-    type:'doughnut',
-    data:{labels:keys,datasets:[{data:keys.map(k=>secs[k]),
-      backgroundColor:keys.map(k=>(colors[k]||'#64748b')+'cc'),
-      borderColor:keys.map(k=>colors[k]||'#64748b'),borderWidth:2,hoverOffset:10}]},
-    options:{responsive:true,maintainAspectRatio:false,cutout:'60%',
-      plugins:{
-        legend:{display:true,position:'bottom',labels:{color:isLight()?'#475569':'#94a3b8',font:{size:10.5},padding:12,boxWidth:13,boxHeight:13}},
-        tooltip:{...td(),callbacks:{label:ctx=>` ${ctx.label}: ${ctx.raw} ativo(s)`}}}}
-  });
-}
-
-function renderCorrelation(map) {
-  const tickers=[...DIV_T,...GRW_T,...UNF7_T].filter(t=>map[t]?.mRets?.length>=24);
-  const el=document.getElementById('corrTable');
-  if (!el) return;
-  if (tickers.length<2) { el.innerHTML='<p style="color:var(--txt3);padding:16px;font-size:.85rem">Dados insuficientes para calcular correlação.</p>'; return; }
-  const n=tickers.length;
-  const corr=Array.from({length:n},(_,i)=>Array.from({length:n},(__,j)=>i===j?1:pearson(map[tickers[i]].mRets,map[tickers[j]].mRets)));
-  const corrColor=v=>{
-    if (v==null) return 'transparent';
-    if (v>0) return `rgba(34,197,94,${Math.min(.7,v*.7).toFixed(2)})`;
-    return `rgba(239,68,68,${Math.min(.7,-v*.7).toFixed(2)})`;
-  };
-  let html='<table class="corr-table"><thead><tr><th></th>';
-  tickers.forEach(t=>html+=`<th>${t}</th>`);
-  html+='</tr></thead><tbody>';
-  tickers.forEach((t,i)=>{
-    html+=`<tr><th>${t}</th>`;
-    corr[i].forEach((v,j)=>{
-      if (i===j) html+=`<td class="diag">1.00</td>`;
-      else html+=`<td style="background:${corrColor(v)}">${v!=null?v.toFixed(2):'—'}</td>`;
-    });
-    html+='</tr>';
-  });
-  html+='</tbody></table>';
-  el.innerHTML=html;
-}
-
-
-// ════════════════════════════════════════════════════════════
-//  TAB 1 — STATS, TABELAS & CONTROLES
-// ════════════════════════════════════════════════════════════
-function renderStats({years,n,divRets,grwRets,cdiRets,divDY}) {
-  const dC=cumulative(divRets),gC=cumulative(grwRets);
-  const cC=cdiRets?cumulative(cdiRets):null;
-  const dV=dC[dC.length-1],gV=gC[gC.length-1],cV=cC?cC[cC.length-1]:null;
-  const dP=((dV/10000-1)*100).toFixed(0),gP=((gV/10000-1)*100).toFixed(0);
-  const dDY=divDY.filter(v=>v!=null);
-  const avgDY=dDY.length?mean(dDY).toFixed(1):'n/d';
-  const best=[...DIV_T,...GRW_T,...UNF7_T].map(t=>({t,v:window.D?.map?.[t]?.rets}))
-    .filter(({v})=>v).map(({t,v})=>({t,r:TY.reduce((a,y)=>a*(v[y]!=null?1+v[y]/100:1),1)-1}))
-    .sort((a,b)=>b.r-a.r)[0];
-  document.getElementById('sgrid').innerHTML=`
-    <div class="scard g"><div class="slabel">Renda B3 (${n} anos)</div>
-      <div class="sval">${fmt(dV)}</div><div class="ssub">+${dP}% · R$\u00A010.000 iniciais</div></div>
-    <div class="scard a"><div class="slabel">Crescimento B3 (${n} anos)</div>
-      <div class="sval">${fmt(gV)}</div><div class="ssub">+${gP}% · R$\u00A010.000 iniciais</div></div>
-    ${cV?`<div class="scard b"><div class="slabel">CDI/Selic (${n} anos)</div>
-      <div class="sval">${fmt(cV)}</div><div class="ssub">+${((cV/10000-1)*100).toFixed(0)}% · referência</div></div>`:''}
-    <div class="scard p"><div class="slabel">Melhor Ativo (15 anos)</div>
-      <div class="sval" style="font-size:1.3rem">${best?best.t:'—'}</div>
-      <div class="ssub">+${best?(best.r*100).toFixed(0):'—'}% · Retorno total</div></div>
-    <div class="scard r"><div class="slabel">DY Médio · Renda B3</div>
-      <div class="sval" style="font-size:1.3rem">${avgDY}%/a</div>
-      <div class="ssub">Média anual de proventos pagos</div></div>`;
-}
-
-function renderMetrics({years,n,divRets,grwRets,cdiRets,divDY,grwDY}) {
-  const dC=cumulative(divRets),gC=cumulative(grwRets);
-  const cC=cdiRets?cumulative(cdiRets):null;
-  const dV=dC[dC.length-1],gV=gC[gC.length-1],cV=cC?cC[cC.length-1]:null;
-  const dT=((dV/10000-1)*100).toFixed(1),gT=((gV/10000-1)*100).toFixed(1),cT=cV?((cV/10000-1)*100).toFixed(1):'—';
-  const dCAGR=((Math.pow(dV/10000,1/n)-1)*100).toFixed(2);
-  const gCAGR=((Math.pow(gV/10000,1/n)-1)*100).toFixed(2);
-  const cCAGR=cV?((Math.pow(cV/10000,1/n)-1)*100).toFixed(2):'—';
-  const valid=arr=>arr.filter(v=>v!=null&&!isNaN(v));
-  const dVR=valid(divRets),gVR=valid(grwRets);
-  const dVol=dVR.length?std(dVR).toFixed(1):'n/d',gVol=gVR.length?std(gVR).toFixed(1):'n/d';
-  const dPos=divRets.filter(v=>v>0).length,gPos=grwRets.filter(v=>v>0).length;
-  const dWorst=dVR.length?Math.min(...dVR).toFixed(1):'n/d',gWorst=gVR.length?Math.min(...gVR).toFixed(1):'n/d';
-  const dDYv=valid(divDY),gDYv=valid(grwDY);
-  const dAvgDY=dDYv.length?mean(dDYv).toFixed(1):'n/d',gAvgDY=gDYv.length?mean(gDYv).toFixed(1):'n/d';
-  // Retorno real (acima IPCA)
-  const avgIPCA=mean(years.map(y=>IPCA_H[y]).filter(v=>v!=null));
-  const dReal=((Math.pow(dV/10000,1/n)-1)*100-avgIPCA).toFixed(2);
-  const gReal=((Math.pow(gV/10000,1/n)-1)*100-avgIPCA).toFixed(2);
-  const rows=[
-    {name:'Retorno Total',desc:`Acumulado em ${n} anos`,d:`+${dT}%`,g:`+${gT}%`,c:cV?`+${cT}%`:'—',win:parseFloat(dT)>parseFloat(gT)?'div':'grw'},
-    {name:'CAGR',desc:'Taxa de crescimento anual composta',d:`${dCAGR}%/a`,g:`${gCAGR}%/a`,c:`${cCAGR}%/a`,win:parseFloat(dCAGR)>parseFloat(gCAGR)?'div':'grw'},
-    {name:'Retorno Real (CAGR − IPCA)',desc:`IPCA médio no período: ${avgIPCA.toFixed(1)}%/a`,d:`${dReal}%/a`,g:`${gReal}%/a`,c:'—',win:parseFloat(dReal)>parseFloat(gReal)?'div':'grw'},
-    {name:'Volatilidade (σ)',desc:'Desvio padrão dos retornos anuais',d:`${dVol}%`,g:`${gVol}%`,c:'baixa',win:parseFloat(dVol)<parseFloat(gVol)?'div':'grw'},
-    {name:'Anos Positivos',desc:`Frequência positiva em ${n} anos`,d:`${dPos}/${n}`,g:`${gPos}/${n}`,c:`${n}/${n}`,win:dPos>=gPos?'div':'grw'},
-    {name:'Pior Ano',desc:'Maior queda em único ano',d:`${dWorst}%`,g:`${gWorst}%`,c:'—',win:parseFloat(dWorst)>parseFloat(gWorst)?'div':'grw'},
-    {name:'DY Médio Anual',desc:'Dividendos pagos sobre o preço',d:`${dAvgDY}%/a`,g:`${gAvgDY}%/a`,c:'n/a',win:'div'},
-    {name:'Patrimônio Final',desc:'R$ 10.000 investidos no início',d:fmt(dV),g:fmt(gV),c:cV?fmt(cV):'—',win:parseFloat(dT)>parseFloat(gT)?'div':'grw'},
+function renderDYHistory({years, divDY, fiiDY, cdiRets}) {
+  dc('dyHist');
+  const ax = as(), ac = isLight(), tip = td();
+  tip.callbacks = {label: ctx => ` ${ctx.dataset.label}: ${ctx.raw!=null?ctx.raw.toFixed(1)+'%':'—'}`};
+  const datasets = [
+    {label:'Ações Dividendos', data:divDY, borderColor:'#526cc8',
+     backgroundColor:'rgba(82,108,200,.12)', borderWidth:2.5, fill:true,
+     tension:.4, pointRadius:3, pointHoverRadius:6, spanGaps:true, pointBackgroundColor:'#526cc8'},
+    {label:'FIIs de Tijolo', data:fiiDY, borderColor:'#10b981',
+     backgroundColor:'rgba(16,185,129,.08)', borderWidth:2.5, fill:true,
+     tension:.4, pointRadius:3, pointHoverRadius:6, spanGaps:true, pointBackgroundColor:'#10b981'},
+    {label:'CDI', data:cdiRets||years.map(y=>CDI_H[y]??null), borderColor:'#64748b',
+     borderWidth:1.8, borderDash:[4,4], fill:false,
+     tension:.4, pointRadius:1, spanGaps:true},
+    {label:'IPCA', data:years.map(y=>IPCA_H[y]??null), borderColor:'#94a3b8',
+     borderWidth:1.5, borderDash:[2,4], fill:false, tension:.4, pointRadius:1, spanGaps:true},
   ];
-  document.getElementById('metricsTb').innerHTML=rows.map(r=>`<tr>
-    <td><div class="mn">${r.name}</div><div class="md">${r.desc}</div></td>
-    <td class="tc pos">${r.d}</td><td class="tc ambc">${r.g}</td><td class="tc neu">${r.c}</td>
-    <td class="${r.win==='div'?'pos':'ambc'}">${r.win==='div'?'🟢 Renda B3':'🟡 Crescimento B3'}</td>
-  </tr>`).join('');
+  C.dyHist = new Chart(document.getElementById('chartDYHist').getContext('2d'), {
+    type:'line',
+    data:{labels:years.map(String), datasets},
+    options:{responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:ac?'#374151':'#e2e8f0',font:{size:11}}}, tooltip:tip},
+      scales:{x:{...ax}, y:{...ax, min:0, ticks:{...ax.ticks,callback:v=>`${v.toFixed(1)}%`}}}}
+  });
 }
 
-function renderStocks(map, years) {
-  const avgCDI=mean(years.map(y=>CDI_H[y]).filter(v=>v!=null));
-  const avgIPCA=mean(years.map(y=>IPCA_H[y]).filter(v=>v!=null));
-  const benchM=map[BENCH]?.mRets||[];
-  const groupOf=t=>DIV_T.includes(t)?'renda':GRW_T.includes(t)?'cresc':'unf7';
-  const groupColor=t=>({renda:'var(--green)',cresc:'var(--amber)',unf7:'#ec4899'})[groupOf(t)]||'var(--txt2)';
-  const rows=[...DIV_T,...GRW_T,...UNF7_T].map(t=>{
-    const data=map[t]; if(!data) return null;
-    const m=META[t];
-    const validY=years.filter(y=>data.rets[y]!=null);
-    if (validY.length<3) return null;
-    const mult=validY.reduce((a,y)=>a*(1+data.rets[y]/100),1);
-    const ret=(mult-1)*100, nyrs=validY.length;
-    const cagr=(Math.pow(mult,1/nyrs)-1)*100;
-    const retReal=cagr-avgIPCA;
-    const vol=data.mRets.length>=12?std(data.mRets)*Math.sqrt(12):null;
-    const b=benchM.length>=24?betaFn(data.mRets,benchM):null;
-    const dyArr=years.map(y=>data.dy[y]).filter(v=>v!=null&&v>0);
-    const avgDY=dyArr.length?mean(dyArr):null;
-    const sharpe=vol!=null?(cagr-avgCDI)/vol:null;
-    return {t,m,ret,nyrs,vol,b,avgDY,sharpe,maxDD:data.maxDD,cagr,retReal};
-  }).filter(Boolean).sort((a,b)=>b.ret-a.ret);
-  document.getElementById('stocksTb').innerHTML=rows.map(({t,m,ret,nyrs,vol,b,avgDY,sharpe,maxDD,cagr,retReal})=>`<tr>
-    <td><strong style="color:${groupColor(t)};font-size:.95rem">${t}</strong></td>
-    <td>${tpBadge(m.tp)}</td>
-    <td style="color:var(--txt2)">${m.sec}</td>
-    <td class="tc ${ret>=0?'pos':'neg'}">${ret>=0?'+':''}${ret.toFixed(0)}%<br><span style="font-size:.68rem;font-weight:400;color:var(--txt3)">${nyrs}a · CAGR ${cagr.toFixed(1)}%</span></td>
-    <td class="tc ${retReal>=0?'pos':'neg'}">${retReal>=0?'+':''}${retReal.toFixed(1)}%/a</td>
-    <td class="tc ${avgDY!=null&&avgDY>5?'pos':''}">${avgDY!=null?avgDY.toFixed(1)+'%':'n/d'}</td>
-    <td class="tc ${vol!=null?(vol>35?'neg':'neu'):''}">${vol!=null?vol.toFixed(1)+'%/a':'n/d'}</td>
-    <td class="tc" style="color:var(--txt2)">${b!=null?b.toFixed(2):'n/d'}</td>
-    <td class="tc ${sharpe!=null?(sharpe>1?'pos':sharpe>.5?'neu':'neg'):''}">${sharpe!=null?sharpe.toFixed(2):'n/d'}</td>
-    <td class="tc neg">${maxDD!=null?maxDD.toFixed(1)+'%':'n/d'}</td>
-  </tr>`).join('');
+function renderIncomeCards({years, divDY, fiiDY}) {
+  const last3 = Math.min(3, years.length);
+  const avg = arr => { const v=arr.filter(x=>x!=null&&x>0); return v.length?mean(v):0; };
+  const avgDivDY = avg(divDY.slice(-last3));
+  const avgFiiDY = avg(fiiDY.slice(-last3));
+  const avgCDI   = avg(years.slice(-last3).map(y=>CDI_H[y]));
+  const CAPITAL  = 100000;
+  const card = (cat, monthly, dy, note) => `
+    <div class="income-card${note?' warn':''}">
+      <div class="income-card-cat">${cat}</div>
+      <div class="income-card-value">${fmt(monthly)}<span style="font-size:.65rem;font-weight:400;color:var(--txt3)">/mês</span></div>
+      <div class="income-card-sub">DY médio ${last3}a: ${dy.toFixed(1)}%${note?'  ⚠ '+note:''}</div>
+      <div class="income-card-dy">por R$100.000 investidos</div>
+    </div>`;
+  const el = document.getElementById('incomeCards');
+  if (el) el.innerHTML =
+    card('Ações de Dividendos', (CAPITAL*avgDivDY/100)/12, avgDivDY, '') +
+    card('FIIs de Tijolo',      (CAPITAL*avgFiiDY/100)/12, avgFiiDY, '') +
+    card('CDI (Renda Fixa)',    (CAPITAL*avgCDI/100)/12,   avgCDI,   '');
 }
 
-function calcRadarScores(map) {
-  function groupScore(tickers) {
-    const vR=[],vDY=[],vVol=[],vCons=[];
-    tickers.forEach(t=>{
-      const data=map[t]; if(!data) return;
-      const yR=TY.map(y=>data.rets[y]).filter(v=>v!=null);
-      if(yR.length<5) return;
-      const ttl=(TY.reduce((a,y)=>a*(data.rets[y]!=null?1+data.rets[y]/100:1),1)-1)*100;
-      const vol=data.mRets.length>=12?std(data.mRets)*Math.sqrt(12):null;
-      const pos=yR.filter(v=>v>0).length/yR.length;
-      const dyArr=TY.map(y=>data.dy[y]).filter(v=>v!=null&&v>0);
-      vR.push(ttl); if(vol)vVol.push(vol);
-      if(dyArr.length)vDY.push(mean(dyArr));
-      vCons.push(pos*100);
-    });
-    const avgR=vR.length?mean(vR):0, avgVol=vVol.length?mean(vVol):50;
-    const avgDY=vDY.length?mean(vDY):0, avgCons=vCons.length?mean(vCons):50;
-    return [Math.min(100,Math.max(0,avgR/10)),avgCons,Math.min(100,avgDY*7),
-      Math.min(100,Math.max(0,100-avgVol*1.5)),Math.min(100,avgCons*.9),70];
-  }
-  return [groupScore(DIV_T),groupScore(GRW_T)];
+function renderDYbars(map, years) {
+  dc('dyBars');
+  const assets = [...DIVSTOCK_T, ...FII_T].filter(t => map[t]);
+  const avgDYs = assets.map(t => {
+    const vals = years.map(y => map[t].dy[y]).filter(v => v!=null && v>0);
+    return vals.length ? mean(vals) : 0;
+  });
+  const sorted = assets.map((t,i) => ({t, dy:avgDYs[i]})).sort((a,b) => b.dy-a.dy);
+  const ax = as(), tip = td();
+  tip.callbacks = {label: ctx => ` DY médio: ${ctx.raw.toFixed(1)}%`};
+  const colors = sorted.map(({t}) => FII_T.includes(t)
+    ? 'rgba(16,185,129,.7)' : 'rgba(82,108,200,.7)');
+  C.dyBars = new Chart(document.getElementById('chartDYbars').getContext('2d'), {
+    type:'bar',
+    data:{
+      labels: sorted.map(({t}) => t),
+      datasets:[{label:'DY Médio', data:sorted.map(({dy})=>dy),
+        backgroundColor:colors, borderRadius:5, barThickness:14}]
+    },
+    options:{
+      indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}, tooltip:tip},
+      scales:{
+        x:{...ax, ticks:{...ax.ticks, callback:v=>`${v.toFixed(1)}%`}},
+        y:{...ax, ticks:{...ax.ticks, font:{size:10}}}
+      }
+    }
+  });
 }
 
-function updateCompare(n) {
-  const {divRets,grwRets,unf7Rets,cdiRets,benchRets,divDY,grwDY,map}=window.D;
-  const years=sl(TY,n);
-  const data={
-    years,n,
-    divRets:sl(divRets,n), grwRets:sl(grwRets,n),
-    unf7Rets:SHOW_UNF7?sl(unf7Rets,n):null,
-    cdiRets:SHOW_CDI?sl(cdiRets,n):null,
-    benchRets:benchRets?sl(benchRets,n):null,
-    ipcaRets:SHOW_IPCA?years.map(y=>IPCA_H[y]??null):null,
-    ivvb11Rets:SHOW_IVVB11&&map['IVVB11']?years.map(y=>map['IVVB11'].rets[y]??null):null,
-    smal11Rets:SHOW_SMAL11&&map['SMAL11']?years.map(y=>map['SMAL11'].rets[y]??null):null,
-    divDY:sl(divDY,n), grwDY:sl(grwDY,n), map
+function renderRiskReturn(map) {
+  dc('riskRet');
+  const years15 = sl(TY, 15);
+  const typeColors = {div:'#526cc8', fii:'#10b981', etf:'#f59e0b', idx:'#8b8fa8', grw:'#f59e0b'};
+  const datasets = [...DIVSTOCK_T, ...FII_T, ...ETF_ACC_T].filter(t=>map[t]).map(t => {
+    const ticker = map[t];
+    const retsArr = years15.map(y => ticker.rets[y]).filter(v => v!=null);
+    if (retsArr.length < 3) return null;
+    const vol = std(retsArr);
+    const ret = mean(retsArr);
+    const tp  = KNOWN[t]?.tp || 'idx';
+    return {
+      label: t,
+      data: [{x: +vol.toFixed(1), y: +ret.toFixed(1), label:t}],
+      backgroundColor: typeColors[tp]||'#8b8fa8',
+      borderColor: typeColors[tp]||'#8b8fa8',
+      pointRadius:8, pointHoverRadius:11,
+    };
+  }).filter(Boolean);
+  const ax = as(), ac = isLight(), tip = td();
+  tip.callbacks = {
+    title: ctx => ctx[0].raw.label,
+    label: ctx => [`Vol: ${ctx.raw.x}%/a`, `Ret médio: ${ctx.raw.y>0?'+':''}${ctx.raw.y}%/a`]
   };
-  renderStats(data); renderCum(data); renderAnn(data);
-  renderDY(data); renderDist(data); renderMetrics(data);
-  renderStocks(map,years);
+  C.riskRet = new Chart(document.getElementById('chartRiskRet').getContext('2d'), {
+    type:'scatter', data:{datasets},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{display:false}, tooltip:tip,
+      },
+      scales:{
+        x:{...ax, title:{display:true,text:'Volatilidade anual (%)',color:ax.ticks.color,font:{size:11}},
+           ticks:{...ax.ticks,callback:v=>`${v}%`}},
+        y:{...ax, title:{display:true,text:'Retorno médio anual (%)',color:ax.ticks.color,font:{size:11}},
+           ticks:{...ax.ticks,callback:v=>`${v>0?'+':''}${v}%`}}
+      }
+    }
+  });
+}
+
+function renderCategoryMetrics({years, divRets, fiiRets, cdiRets, divDY, fiiDY, map}) {
+  const cdiAvg = mean(years.map(y=>CDI_H[y]).filter(v=>v!=null));
+  const catRow = (label, rets, dy, cls) => {
+    const r = rets.filter(v=>v!=null); if (!r.length) return '';
+    const total = r.reduce((a,v)=>a*(1+v/100),1)-1;
+    const n = r.length;
+    const cagr = (Math.pow(1+total,1/n)-1)*100;
+    const vol = std(r);
+    const avgDY = mean(dy.filter(v=>v!=null&&v>0)||[0]);
+    const sharpe = vol>0?(cagr-cdiAvg)/vol:0;
+    const worst = Math.min(...r);
+    const clr = v => v>=0?'#22c55e':'#ef4444';
+    return `<tr class="${cls}">
+      <td>${label}</td>
+      <td style="color:${clr(total*100)}">${total>=0?'+':''}${(total*100).toFixed(0)}%</td>
+      <td style="color:${clr(cagr)}">${cagr>=0?'+':''}${cagr.toFixed(1)}%</td>
+      <td>${avgDY>0?avgDY.toFixed(1)+'%':'—'}</td>
+      <td>${vol.toFixed(1)}%</td>
+      <td style="color:${clr(sharpe)}">${sharpe.toFixed(2)}</td>
+      <td style="color:#ef4444">${worst.toFixed(1)}%</td>
+    </tr>`;
+  };
+  // ETF row using BOVA11
+  const bRets = years.map(y=>map['BOVA11']?.rets[y]??null).filter(v=>v!=null);
+  const bRow = catRow('ETFs Acúmulo (BOVA11)', bRets, [], 'cat-row-etf');
+  // CDI row
+  const cRow = (() => {
+    const r=cdiRets.filter(v=>v!=null); if(!r.length) return '';
+    const total=r.reduce((a,v)=>a*(1+v/100),1)-1;
+    const n=r.length; const cagr=(Math.pow(1+total,1/n)-1)*100;
+    return `<tr class="cat-row-cdi">
+      <td>CDI (Renda Fixa)</td>
+      <td style="color:#22c55e">+${(total*100).toFixed(0)}%</td>
+      <td style="color:#22c55e">+${cagr.toFixed(1)}%</td>
+      <td>${cdiAvg.toFixed(1)}%</td>
+      <td>${std(r).toFixed(1)}%</td>
+      <td>ref.</td>
+      <td style="color:#22c55e">${Math.min(...r).toFixed(1)}%</td>
+    </tr>`;
+  })();
+  const el = document.getElementById('categoryMetrics');
+  if (el) el.innerHTML = `
+    <div style="overflow-x:auto">
+    <table class="cat-table">
+      <thead><tr>
+        <th>Estratégia</th><th>Retorno Total</th><th>CAGR</th>
+        <th>DY Médio</th><th>Volatilidade</th><th>Sharpe</th><th>Pior Ano</th>
+      </tr></thead>
+      <tbody>
+        ${catRow('Ações de Dividendos', divRets, divDY, 'cat-row-div')}
+        ${catRow('FIIs de Tijolo', fiiRets, fiiDY, 'cat-row-fii')}
+        ${bRow}${cRow}
+      </tbody>
+    </table></div>`;
+}
+
+function updateMainView(n) {
+  CURR_PERIOD = n;
+  const {divRets, fiiRets, cdiRets, divDY, fiiDY, map} = window.D;
+  const years = sl(TY, n);
+  const data = {
+    years, n,
+    divRets:  sl(divRets, n),
+    fiiRets:  sl(fiiRets, n),
+    cdiRets:  sl(cdiRets, n),
+    ipcaRets: SHOW_IPCA ? years.map(y=>IPCA_H[y]??null) : null,
+    divDY: sl(divDY, n), fiiDY: sl(fiiDY, n), map,
+  };
+  renderIncomeCards(data);
+  renderMainCum({...data, cdiRets:SHOW_CDI?data.cdiRets:null});
+  renderDYHistory(data);
+  renderDYbars(map, years);
+  renderRiskReturn(map);
+  renderCategoryMetrics(data);
 }
 
 function onBenchChange() {
-  SHOW_CDI    = document.getElementById('bCDI').checked;
-  SHOW_IPCA   = document.getElementById('bIPCA').checked;
-  SHOW_IVVB11 = document.getElementById('bIVVB').checked;
-  SHOW_SMAL11 = document.getElementById('bSMAL').checked;
-  SHOW_UNF7   = document.getElementById('bUNF7').checked;
-  if (window.D) updateCompare(CURR_PERIOD);
+  SHOW_CDI    = !!document.getElementById('bCDI')?.checked;
+  SHOW_IPCA   = !!document.getElementById('bIPCA')?.checked;
+  SHOW_IVVB11 = !!document.getElementById('bIVVB')?.checked;
+  SHOW_SMAL11 = !!document.getElementById('bSMAL')?.checked;
+  SHOW_FII    = document.getElementById('bFII') ? document.getElementById('bFII').checked : SHOW_FII;
+  SHOW_ETF    = document.getElementById('bETF') ? document.getElementById('bETF').checked : SHOW_ETF;
+  if (window.D) updateMainView(CURR_PERIOD);
 }
 
 function toggleEvents() {
   SHOW_EVENTS = !SHOW_EVENTS;
-  document.getElementById('eventsBtn').classList.toggle('active', SHOW_EVENTS);
+  document.getElementById('eventsBtn')?.classList.toggle('active', SHOW_EVENTS);
   if (C.cum) C.cum.update();
   if (C.btCum) C.btCum.update();
 }
 
 // ════════════════════════════════════════════════════════════
-//  TAB 2 — PORTFOLIO BUILDER
+//  TAB 2 — RENDIMENTOS (nova aba)
+// ════════════════════════════════════════════════════════════
+let INC_PERIOD = 10;
+
+function renderIncomeDetail(map, years) {
+  const assets = [...DIVSTOCK_T, ...FII_T].filter(t => map[t]);
+  if (!assets.length) return;
+  const avgCDI = mean(years.map(y=>CDI_H[y]).filter(v=>v!=null));
+  let html = `<div style="overflow-x:auto"><table class="inc-table">
+    <thead><tr>
+      <th>Ticker</th><th>Nome</th>
+      ${years.map(y=>`<th>${y}</th>`).join('')}
+      <th class="avg-col">DY Médio</th><th>CAGR DY</th>
+    </tr></thead><tbody>`;
+  assets.forEach(t => {
+    const data = map[t];
+    const dys = years.map(y => data.dy[y] ?? null);
+    const valid = dys.filter(v=>v!=null&&v>0);
+    const avg = valid.length ? mean(valid) : 0;
+    // CAGR of DY: compare average of first 3 vs last 3
+    const first = dys.slice(0,3).filter(v=>v!=null&&v>0);
+    const last  = dys.slice(-3).filter(v=>v!=null&&v>0);
+    const dyCAGR = (first.length&&last.length&&years.length>1)
+      ? ((Math.pow(mean(last)/mean(first), 1/(years.length-1))-1)*100)
+      : null;
+    const isFii = FII_T.includes(t);
+    const badge = isFii ? '<span class="bage c" style="font-size:.65rem">FII</span>'
+                        : '<span class="bage g" style="font-size:.65rem">Ação</span>';
+    html += `<tr>
+      <td><strong>${t}</strong> ${badge}</td>
+      <td>${KNOWN[t]?.name||META[t]?.name||''}</td>
+      ${dys.map(v => v!=null&&v>0
+        ? `<td style="color:${v>avgCDI?'#10b981':'var(--txt2)'}">${v.toFixed(1)}%</td>`
+        : '<td style="color:var(--txt3)">—</td>'
+      ).join('')}
+      <td class="avg-col" style="color:${avg>avgCDI?'#10b981':'var(--txt)'}"><strong>${avg>0?avg.toFixed(1)+'%':'—'}</strong></td>
+      <td style="color:${dyCAGR!=null&&dyCAGR>0?'#22c55e':'#ef4444'}">${dyCAGR!=null?(dyCAGR>=0?'+':'')+dyCAGR.toFixed(1)+'%':'—'}</td>
+    </tr>`;
+  });
+  html += '</tbody></table></div>';
+  const el = document.getElementById('incomeDetailTable');
+  if (el) el.innerHTML = html;
+}
+
+function renderIncomeGrowth(map, years) {
+  dc('incGrowth');
+  const CAPITAL = 10000;
+  // Cumulative dividends received: each year, you hold CAPITAL of each group
+  // Income = CAPITAL * groupDY[y] / 100
+  const divDYy  = years.map(y => {
+    const vals = DIVSTOCK_T.map(t=>map[t]?.dy[y]).filter(v=>v!=null&&v>0);
+    return vals.length ? mean(vals) : null;
+  });
+  const fiiDYy  = years.map(y => {
+    const vals = FII_T.map(t=>map[t]?.dy[y]).filter(v=>v!=null&&v>0);
+    return vals.length ? mean(vals) : null;
+  });
+  let divCum=0, fiiCum=0;
+  const divAcc=[], fiiAcc=[];
+  years.forEach((_,i) => {
+    divCum += (divDYy[i]??0)/100 * CAPITAL;
+    fiiCum += (fiiDYy[i]??0)/100 * CAPITAL;
+    divAcc.push(+divCum.toFixed(2));
+    fiiAcc.push(+fiiCum.toFixed(2));
+  });
+  const ax=as(), ac=isLight(), tip=td();
+  tip.callbacks = {label: ctx => ` ${ctx.dataset.label}: ${fmt(ctx.raw)}`};
+  C.incGrowth = new Chart(document.getElementById('chartIncomeGrowth').getContext('2d'), {
+    type:'line',
+    data:{labels:years.map(String), datasets:[
+      {label:'Ações Dividendos', data:divAcc, borderColor:'#526cc8',
+       backgroundColor:'rgba(82,108,200,.12)', fill:true, borderWidth:2.5,
+       tension:.4, pointRadius:3, pointHoverRadius:6, pointBackgroundColor:'#526cc8'},
+      {label:'FIIs de Tijolo', data:fiiAcc, borderColor:'#10b981',
+       backgroundColor:'rgba(16,185,129,.08)', fill:true, borderWidth:2.5,
+       tension:.4, pointRadius:3, pointHoverRadius:6, pointBackgroundColor:'#10b981'},
+    ]},
+    options:{responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:ac?'#374151':'#e2e8f0',font:{size:11}}}, tooltip:tip},
+      scales:{x:{...ax}, y:{...ax, ticks:{...ax.ticks,callback:v=>fmt(v)}}}}
+  });
+}
+
+function calcPassiveIncome() {
+  const target = parseFloat(document.getElementById('targetIncome')?.value) || 5000;
+  const {divDY, fiiDY} = window.D;
+  const years3 = sl(TY, 3);
+  const avg3 = arr => { const v=arr.filter(x=>x!=null&&x>0); return v.length?mean(v):0; };
+  const avgDivDY = avg3(sl(divDY, 3));
+  const avgFiiDY = avg3(sl(fiiDY, 3));
+  const avgCDI   = avg3(years3.map(y=>CDI_H[y]));
+  const patrimony = dy => dy>0 ? (target*12/dy*100) : null;
+  const card = (cat, dy, cls) => {
+    const p = patrimony(dy);
+    return `<div class="calc-result-item">
+      <div class="calc-result-cat">${cat}</div>
+      <div class="calc-result-val">${p?fmt(p):'n/d'}</div>
+      <div class="calc-result-dy">DY médio: ${dy.toFixed(1)}%/a</div>
+    </div>`;
+  };
+  const el = document.getElementById('calcResult');
+  if (el) el.innerHTML =
+    card('Ações de Dividendos', avgDivDY, 'div') +
+    card('FIIs de Tijolo',      avgFiiDY, 'fii') +
+    card('CDI (Renda Fixa)',    avgCDI,   'cdi');
+}
+
+function updateIncomeTab(n) {
+  INC_PERIOD = n;
+  const {map} = window.D;
+  const years = sl(TY, n);
+  renderIncomeDetail(map, years);
+  renderIncomeGrowth(map, years);
+}
+
+// ════════════════════════════════════════════════════════════
+//  TAB 3 — PORTFOLIO BUILDER (antiga Tab 2)
 // ════════════════════════════════════════════════════════════
 function buildPortfolioUI() {
-  const stocks=[...DIV_T,...GRW_T,...UNF7_T];
+  const stocks=[...DIVSTOCK_T, ...FII_T];
   const grid=document.getElementById('builderGrid');
   stocks.forEach(t=>{
     BT_WEIGHTS[t]=0;
@@ -968,7 +979,7 @@ function updateWtTotal() {
   else{el.className='wt-val err';hint.textContent=`(excesso ${(total-100).toFixed(0)}%)`;}
 }
 function normalizeWeights() {
-  const sel=[...DIV_T,...GRW_T].filter(t=>document.getElementById('chk-'+t)?.checked);
+  const sel=[...DIVSTOCK_T,...FII_T].filter(t=>document.getElementById('chk-'+t)?.checked);
   if(!sel.length) return;
   const w=+(100/sel.length).toFixed(2);
   sel.forEach(t=>{BT_WEIGHTS[t]=w;document.getElementById('wt-'+t).value=w;});
@@ -978,7 +989,7 @@ function normalizeWeights() {
   updateWtTotal();
 }
 function getSelectedPortfolio() {
-  return [...DIV_T,...GRW_T]
+  return [...DIVSTOCK_T,...FII_T]
     .filter(t=>document.getElementById('chk-'+t)?.checked&&BT_WEIGHTS[t]>0)
     .map(t=>({ticker:t,weight:BT_WEIGHTS[t]}));
 }
@@ -1711,6 +1722,7 @@ function showTab(name) {
   document.getElementById('tab-'+name).classList.add('active');
   document.querySelector(`.tab-btn[data-tab="${name}"]`).classList.add('active');
   if(name==='screener'&&SC_DATA.length===0&&window.D) renderScreener();
+  if(name==='income'&&window.D) updateIncomeTab(INC_PERIOD);
 }
 
 let _toastTimer=null;
@@ -1826,41 +1838,35 @@ function bootApp(map) {
 
   window.D={
     map,
-    divRets:  groupAvg(map,DIV_T,TY),
-    grwRets:  groupAvg(map,GRW_T,TY),
-    unf7Rets: groupAvg(map,UNF7_T,TY),
+    divRets:  groupAvg(map, DIVSTOCK_T, TY),
+    fiiRets:  groupAvg(map, FII_T,      TY),
     cdiRets:  TY.map(y=>CDI_H[y]??null),
     benchRets:map[BENCH]?TY.map(y=>map[BENCH].rets[y]??null):null,
-    divDY:    groupDY(map,DIV_T,TY),
-    grwDY:    groupDY(map,GRW_T,TY),
-    unf7DY:   groupDY(map,UNF7_T,TY),
+    divDY:    groupDY(map, DIVSTOCK_T, TY),
+    fiiDY:    groupDY(map, FII_T,      TY),
   };
 
   window.addEventListener('online',  updateVaultStatus);
   window.addEventListener('offline', updateVaultStatus);
   updateVaultStatus();
 
-  // Tab 1
-  updateCompare(15);
-  const [dScore,gScore]=calcRadarScores(map);
-  renderRadar(dScore,gScore);
-  renderScatter(map);
-  renderDonut(map);
-  renderCorrelation(map);
+  // Tab 1 — Comparativo Renda Passiva
+  updateMainView(15);
 
-  // Tab 2
+  // Tab 3 — Backtest (antiga Tab 2)
   buildPortfolioUI();
   importPortfolioFromUrl();
 
   document.getElementById('loadingOv').style.display='none';
   document.getElementById('app').style.display='block';
 
+  // Period buttons (Tab 1)
   document.querySelectorAll('.pbtn[data-p]').forEach(b=>{
     b.addEventListener('click',()=>{
       document.querySelectorAll('.pbtn[data-p]').forEach(x=>x.classList.remove('active'));
       b.classList.add('active');
       CURR_PERIOD=parseInt(b.dataset.p);
-      updateCompare(CURR_PERIOD);
+      updateMainView(CURR_PERIOD);
     });
   });
 

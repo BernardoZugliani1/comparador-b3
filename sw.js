@@ -3,7 +3,7 @@
    Cache-first para assets estáticos; dados do Yahoo Finance
    são cacheados via localStorage em app.js (TTL 24h).
 ────────────────────────────────────────────────────────── */
-const CACHE_NAME = 'comparador-b3-v4';
+const CACHE_NAME = 'comparador-b3-v5';
 const STATIC_ASSETS = [
   'index.html',
   'style.css',

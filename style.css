@@ -369,3 +369,62 @@ body.light-mode .vault-log{background:rgba(240,245,255,.6);}
 .reinvest-gain-val{font-size:1.4rem;font-weight:900;color:var(--green);}
 .reinvest-gain-box.neg .reinvest-gain-val{color:var(--red);}
 .reinvest-gain-sub{font-size:.73rem;color:var(--txt3);margin-top:3px;}
+
+/* ── INCOME CARDS (Tab 1 — Renda Passiva) ── */
+.income-cards-row{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:20px 0;}
+@media(max-width:700px){.income-cards-row{grid-template-columns:1fr;}}
+.income-card{background:var(--card);border:1px solid var(--border2);border-radius:16px;
+  padding:20px 24px;display:flex;flex-direction:column;gap:6px;}
+.income-card-cat{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--txt3);}
+.income-card-value{font-size:1.55rem;font-weight:800;color:var(--txt);}
+.income-card-sub{font-size:.76rem;color:var(--txt2);}
+.income-card.warn .income-card-sub{color:var(--amber);}
+.income-card-dy{font-size:.73rem;color:var(--txt3);}
+
+/* ── CATEGORY METRICS TABLE ── */
+.cat-table{width:100%;border-collapse:collapse;font-size:.84rem;}
+.cat-table th{background:var(--card2);color:var(--txt3);font-size:.7rem;font-weight:700;
+  text-transform:uppercase;padding:9px 14px;text-align:right;letter-spacing:.04em;}
+.cat-table th:first-child{text-align:left;}
+.cat-table td{padding:10px 14px;border-bottom:1px solid var(--border);text-align:right;}
+.cat-table td:first-child{text-align:left;font-weight:700;color:var(--txt);}
+.cat-table tr.cat-row-div{border-left:3px solid #526cc8;}
+.cat-table tr.cat-row-fii{border-left:3px solid #10b981;}
+.cat-table tr.cat-row-etf{border-left:3px solid #f59e0b;}
+.cat-table tr.cat-row-cdi{border-left:3px solid #8b8fa8;}
+
+/* ── FII BADGE ── */
+.badge-fii{background:rgba(16,185,129,.18);color:#10b981;}
+
+/* ── INCOME DETAIL TABLE (Tab 2) ── */
+.inc-table{width:100%;border-collapse:collapse;font-size:.8rem;}
+.inc-table th{background:var(--card2);color:var(--txt3);font-size:.68rem;font-weight:700;
+  text-transform:uppercase;padding:8px 12px;text-align:right;white-space:nowrap;}
+.inc-table th:first-child,.inc-table th:nth-child(2){text-align:left;}
+.inc-table td{padding:8px 12px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap;}
+.inc-table td:first-child{text-align:left;font-weight:700;}
+.inc-table td:nth-child(2){text-align:left;color:var(--txt2);font-size:.76rem;}
+.inc-table .avg-col{font-weight:700;}
+
+/* ── PASSIVE INCOME CALCULATOR ── */
+#passiveCalc{background:var(--card);border:1px solid var(--border2);border-radius:16px;
+  padding:24px 28px;display:flex;flex-direction:column;gap:18px;}
+.calc-input-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+.calc-input-row label{font-weight:600;color:var(--txt2);font-size:.88rem;}
+.calc-input-wrap{display:flex;align-items:center;background:var(--card2);
+  border:1px solid var(--border2);border-radius:10px;overflow:hidden;}
+.calc-prefix{padding:0 12px;color:var(--txt3);font-weight:600;font-size:.9rem;}
+.calc-input-wrap input{background:none;border:none;outline:none;padding:10px 14px 10px 0;
+  font-size:1rem;font-weight:700;color:var(--txt);width:120px;}
+.calc-result-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+@media(max-width:600px){.calc-result-grid{grid-template-columns:1fr;}}
+.calc-result-item{background:var(--card2);border-radius:12px;padding:18px;
+  display:flex;flex-direction:column;gap:6px;}
+.calc-result-cat{font-size:.7rem;font-weight:700;text-transform:uppercase;
+  letter-spacing:.05em;color:var(--txt3);}
+.calc-result-val{font-size:1.25rem;font-weight:800;color:var(--txt);}
+.calc-result-dy{font-size:.76rem;color:var(--txt2);}
+
+/* ── SECTION LABEL ── */
+.section-label{font-size:.75rem;font-weight:700;text-transform:uppercase;
+  letter-spacing:.07em;color:var(--txt3);margin:24px 0 10px;}

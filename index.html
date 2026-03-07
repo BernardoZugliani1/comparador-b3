@@ -45,8 +45,8 @@
 
   <header>
     <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="Alternar tema">🌙</button>
-    <h1>Análise de Ações B3</h1>
-    <p><strong>Renda B3</strong> vs <strong>Crescimento B3</strong> — comparativo histórico de rentabilidade, dividendos e risco. Referência auxiliar: Unforgettable 7 (BofA 2026).</p>
+    <h1>Renda Passiva B3</h1>
+    <p>Compare <strong>Ações de Dividendos</strong>, <strong>FIIs de Tijolo</strong>, <strong>ETFs de Acúmulo</strong> e <strong>Renda Fixa</strong> — descubra a melhor estratégia de renda passiva.</p>
     <button class="vault-btn" onclick="showVaultModal()" title="Gerar vault offline com todos os tickers">📦 Vault Offline</button>
     <div id="offlineBanner" class="offline-banner" style="display:none">
       <span class="offline-dot"></span>
@@ -57,13 +57,14 @@
   <!-- TAB NAVIGATION -->
   <nav class="tab-nav">
     <button class="tab-btn active" data-tab="compare"   onclick="showTab('compare')">📊 Comparativo</button>
-    <button class="tab-btn"        data-tab="portfolio" onclick="showTab('portfolio')">💼 Carteira &amp; Backtest</button>
-    <button class="tab-btn"        data-tab="assets"    onclick="showTab('assets')">🔍 Explorar Ativos</button>
+    <button class="tab-btn"        data-tab="income"    onclick="showTab('income')">💰 Rendimentos</button>
+    <button class="tab-btn"        data-tab="portfolio" onclick="showTab('portfolio')">💼 Backtest</button>
+    <button class="tab-btn"        data-tab="assets"    onclick="showTab('assets')">🔍 Explorar</button>
     <button class="tab-btn"        data-tab="screener"  onclick="showTab('screener')">🏆 Screener</button>
   </nav>
 
   <!-- ══════════════════════════════════════════════════ -->
-  <!-- TAB 1: COMPARATIVO                                -->
+  <!-- TAB 1: COMPARATIVO DE RENDA PASSIVA               -->
   <!-- ══════════════════════════════════════════════════ -->
   <div class="tab-content active" id="tab-compare">
 
@@ -75,132 +76,135 @@
 
     <!-- Benchmark selectors -->
     <div class="bench-row">
-      <span>Benchmarks:</span>
+      <span>Mostrar:</span>
+      <label class="bench-label">
+        <input type="checkbox" id="bFII" checked onchange="onBenchChange()">
+        <span class="bl-dot" style="background:#10b981"></span> FIIs de Tijolo
+      </label>
+      <label class="bench-label">
+        <input type="checkbox" id="bETF" checked onchange="onBenchChange()">
+        <span class="bl-dot" style="background:#f59e0b"></span> ETFs de Acúmulo
+      </label>
       <label class="bench-label">
         <input type="checkbox" id="bCDI" checked onchange="onBenchChange()">
-        <span class="bl-dot" style="background:#3b82f6"></span> CDI/Selic
+        <span class="bl-dot" style="background:#64748b"></span> CDI/Selic
       </label>
       <label class="bench-label">
         <input type="checkbox" id="bIPCA" onchange="onBenchChange()">
-        <span class="bl-dot" style="background:#ef4444"></span> IPCA
+        <span class="bl-dot" style="background:#94a3b8"></span> IPCA
       </label>
       <label class="bench-label">
         <input type="checkbox" id="bIVVB" onchange="onBenchChange()">
-        <span class="bl-dot" style="background:#06b6d4"></span> IVVB11 (S&amp;P500)
+        <span class="bl-dot" style="background:#f59e0b"></span> IVVB11
       </label>
       <label class="bench-label">
         <input type="checkbox" id="bSMAL" onchange="onBenchChange()">
-        <span class="bl-dot" style="background:#f97316"></span> SMAL11
+        <span class="bl-dot" style="background:#06b6d4"></span> SMAL11
       </label>
-      <label class="bench-label">
-        <input type="checkbox" id="bUNF7" onchange="onBenchChange()">
-        <span class="bl-dot" style="background:#ec4899"></span> Unforget. 7
-      </label>
+      <button class="icon-btn" id="eventsBtn" onclick="toggleEvents()" title="Marcar eventos históricos" style="margin-left:8px">📍 Eventos</button>
     </div>
 
-    <div class="sgrid" id="sgrid"></div>
+    <!-- Income summary cards -->
+    <div id="incomeCards" class="income-cards-row"></div>
 
-    <div class="crow c2">
-      <div class="ccard">
-        <div class="chead">
-          <div>
-            <div class="ctitle">Evolução do Patrimônio</div>
-            <div class="csub">R$ 10.000 investidos — retorno total com dividendos reinvestidos</div>
-          </div>
-          <div class="cbadges">
-            <span class="bage g">Renda B3</span>
-            <span class="bage a">Crescimento B3</span>
-            <span class="bage b">CDI</span>
-            <span class="bage p">BOVA11</span>
-            <button class="icon-btn" id="eventsBtn" onclick="toggleEvents()" title="Marcar eventos históricos">📍 Eventos</button>
-          </div>
-        </div>
-        <div class="cbox" style="height:320px"><canvas id="cumChart"></canvas></div>
-        <div class="leg" id="cumLeg"></div>
-      </div>
-      <div class="ccard">
-        <div class="chead">
-          <div><div class="ctitle">Retorno Anual (%)</div><div class="csub">Média do grupo por ano — preços ajustados</div></div>
-          <div class="cbadges"><span class="bage g">Renda B3</span><span class="bage a">Crescimento B3</span></div>
-        </div>
-        <div class="cbox" style="height:320px"><canvas id="annChart"></canvas></div>
-      </div>
-    </div>
-
-    <div class="crow c3">
-      <div class="ccard">
-        <div class="chead"><div><div class="ctitle">Dividend Yield Anual</div><div class="csub">Média anual de proventos pagos por grupo</div></div></div>
-        <div class="cbox" style="height:240px"><canvas id="dyChart"></canvas></div>
-      </div>
-      <div class="ccard">
-        <div class="chead"><div><div class="ctitle">Radar de Qualidade</div><div class="csub">Perfil comparado de atributos por categoria</div></div></div>
-        <div class="cbox" style="height:240px"><canvas id="radarChart"></canvas></div>
-      </div>
-      <div class="ccard">
-        <div class="chead"><div><div class="ctitle">Distribuição de Retornos</div><div class="csub">Frequência dos retornos anuais por faixa</div></div></div>
-        <div class="cbox" style="height:240px"><canvas id="distChart"></canvas></div>
-      </div>
-    </div>
-
-    <div class="crow c22">
-      <div class="ccard">
-        <div class="chead">
-          <div><div class="ctitle">Risco vs Retorno por Ação</div><div class="csub">Volatilidade anualizada × retorno total acumulado</div></div>
-          <div class="cbadges"><span class="bage g">Renda B3</span><span class="bage a">Crescimento B3</span><span class="bage" style="background:rgba(236,72,153,.15);color:#ec4899;border-color:rgba(236,72,153,.3)">Unforget. 7</span></div>
-        </div>
-        <div class="cbox" style="height:290px"><canvas id="scatterChart"></canvas></div>
-      </div>
-      <div class="ccard">
-        <div class="chead"><div><div class="ctitle">Renda B3 — Distribuição Setorial</div><div class="csub">Composição setorial da carteira de Renda B3</div></div></div>
-        <div class="cbox" style="height:290px"><canvas id="donutChart"></canvas></div>
-      </div>
-    </div>
-
-    <!-- Correlation Heatmap -->
-    <div class="ccard" style="margin-bottom:18px">
+    <!-- Main cumulative chart -->
+    <div class="ccard" style="margin-bottom:20px">
       <div class="chead">
-        <div><div class="ctitle">Heatmap de Correlação</div><div class="csub">Correlação de Pearson entre retornos mensais dos ativos (período completo)</div></div>
+        <div>
+          <div class="ctitle">Retorno Acumulado por Estratégia</div>
+          <div class="csub">R$ 10.000 investidos — retorno total com dividendos reinvestidos</div>
+        </div>
+        <div class="cbadges">
+          <span class="bage g" style="background:rgba(82,108,200,.15);color:#526cc8;border-color:rgba(82,108,200,.3)">Ações Div.</span>
+          <span class="bage c">FIIs Tijolo</span>
+          <span class="bage a">ETFs</span>
+          <span class="bage p">CDI</span>
+        </div>
       </div>
-      <div id="corrTable" style="overflow-x:auto"></div>
+      <div class="cbox" style="height:340px"><canvas id="chartMainCum"></canvas></div>
     </div>
 
-    <div class="tsec">
-      <h2 class="stitle">Métricas Comparativas</h2>
-      <div class="twrap">
-        <table>
-          <thead><tr>
-            <th style="min-width:180px">Métrica</th>
-            <th class="tc">🟢 Renda B3</th>
-            <th class="tc">🟡 Crescimento B3</th>
-            <th class="tc">🔵 CDI (Ref.)</th>
-            <th>Vencedor</th>
-          </tr></thead>
-          <tbody id="metricsTb"></tbody>
-        </table>
+    <div class="crow c22" style="margin-bottom:20px">
+      <div class="ccard">
+        <div class="chead">
+          <div><div class="ctitle">DY Histórico por Categoria</div><div class="csub">Dividend yield médio anual — ações, FIIs e CDI</div></div>
+        </div>
+        <div class="cbox" style="height:280px"><canvas id="chartDYHist"></canvas></div>
+      </div>
+      <div class="ccard">
+        <div class="chead">
+          <div><div class="ctitle">DY Médio por Ativo</div><div class="csub">Dividend yield médio no período selecionado</div></div>
+          <div class="cbadges">
+            <span class="bage g" style="background:rgba(82,108,200,.15);color:#526cc8;border-color:rgba(82,108,200,.3)">Ação</span>
+            <span class="bage c">FII</span>
+          </div>
+        </div>
+        <div class="cbox" style="height:280px"><canvas id="chartDYbars"></canvas></div>
       </div>
     </div>
 
-    <div class="tsec">
-      <h2 class="stitle">Desempenho Individual das Ações</h2>
-      <div class="twrap sc">
-        <table>
-          <thead><tr>
-            <th>Ticker</th><th>Tipo</th><th>Setor</th>
-            <th class="tc">Retorno Total<br><small style="font-weight:400;opacity:.7">Total Return</small></th>
-            <th class="tc">Retorno Real<br><small style="font-weight:400;opacity:.7">Acima IPCA</small></th>
-            <th class="tc">DY Médio/a</th>
-            <th class="tc">Volatilidade</th><th class="tc">Beta</th>
-            <th class="tc">Sharpe</th><th class="tc">Max Drawdown</th>
-          </tr></thead>
-          <tbody id="stocksTb"></tbody>
-        </table>
+    <div class="ccard" style="margin-bottom:20px">
+      <div class="chead">
+        <div><div class="ctitle">Risco × Retorno por Ativo</div><div class="csub">Volatilidade anual × retorno médio anual — todos os ativos</div></div>
+        <div class="cbadges">
+          <span class="bage g" style="background:rgba(82,108,200,.15);color:#526cc8;border-color:rgba(82,108,200,.3)">Ação Div.</span>
+          <span class="bage c">FII Tijolo</span>
+          <span class="bage a">ETF</span>
+        </div>
       </div>
+      <div class="cbox" style="height:300px"><canvas id="chartRiskRet"></canvas></div>
     </div>
+
+    <div class="section-label">📋 Métricas Comparativas por Estratégia</div>
+    <div id="categoryMetrics" style="margin-bottom:28px"></div>
 
   </div><!-- /tab-compare -->
 
   <!-- ══════════════════════════════════════════════════ -->
-  <!-- TAB 2: CARTEIRA & BACKTEST                        -->
+  <!-- TAB 2: RENDIMENTOS (nova)                         -->
+  <!-- ══════════════════════════════════════════════════ -->
+  <div class="tab-content" id="tab-income">
+
+    <div class="pbar">
+      <button class="pbtn" data-ip="5"  onclick="updateIncomeTab(5);document.querySelectorAll('.pbtn[data-ip]').forEach(x=>x.classList.remove('active'));this.classList.add('active')">5 Anos</button>
+      <button class="pbtn active" data-ip="10" onclick="updateIncomeTab(10);document.querySelectorAll('.pbtn[data-ip]').forEach(x=>x.classList.remove('active'));this.classList.add('active')">10 Anos</button>
+      <button class="pbtn" data-ip="15" onclick="updateIncomeTab(15);document.querySelectorAll('.pbtn[data-ip]').forEach(x=>x.classList.remove('active'));this.classList.add('active')">15 Anos</button>
+    </div>
+
+    <div class="section-label">📊 DY por Ativo — Histórico Anual</div>
+    <div id="incomeDetailTable" style="margin-bottom:24px"></div>
+
+    <div class="ccard" style="margin-bottom:24px">
+      <div class="chead">
+        <div>
+          <div class="ctitle">Dividendos Acumulados (R$10.000 investidos)</div>
+          <div class="csub">Total recebido em proventos ao longo dos anos — sem reinvestimento</div>
+        </div>
+        <div class="cbadges">
+          <span class="bage g" style="background:rgba(82,108,200,.15);color:#526cc8;border-color:rgba(82,108,200,.3)">Ações Div.</span>
+          <span class="bage c">FIIs Tijolo</span>
+        </div>
+      </div>
+      <div class="cbox" style="height:280px"><canvas id="chartIncomeGrowth"></canvas></div>
+    </div>
+
+    <div class="section-label">🎯 Calculadora de Renda Passiva</div>
+    <div id="passiveCalc" style="margin-bottom:28px">
+      <div class="calc-input-row">
+        <label>Meta de renda mensal:</label>
+        <div class="calc-input-wrap">
+          <span class="calc-prefix">R$</span>
+          <input type="number" id="targetIncome" placeholder="5000" min="100" value="5000">
+        </div>
+        <button class="btn-primary" onclick="calcPassiveIncome()">Calcular</button>
+      </div>
+      <div id="calcResult" class="calc-result-grid"></div>
+    </div>
+
+  </div><!-- /tab-income -->
+
+  <!-- ══════════════════════════════════════════════════ -->
+  <!-- TAB 3: BACKTEST (antiga Tab 2)                    -->
   <!-- ══════════════════════════════════════════════════ -->
   <div class="tab-content" id="tab-portfolio">
 
