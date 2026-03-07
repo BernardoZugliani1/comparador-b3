@@ -1816,23 +1816,12 @@ async function generateOfflineVault() {
 // ════════════════════════════════════════════════════════════
 //  MAIN INIT
 // ════════════════════════════════════════════════════════════
-async function init() {
-  document.getElementById('loadingOv').style.display='flex';
-  document.getElementById('app').style.display='none';
-  document.getElementById('ptxt').textContent=`0 de ${totalN} ativos`;
-
-  const map={};
-  await Promise.all(ALL_T.map(async t=>{
-    try{map[t]=await loadTicker(t);progress(t,true);}
-    catch(e){console.warn(t,e);map[t]=null;progress(t,false);}
-  }));
-
-  const ok=Object.values(map).filter(Boolean).length;
-  if(ok<4){
-    document.getElementById('loadingOv').style.display='none';
-    document.getElementById('errorOv').style.display='flex';
-    document.getElementById('eMsg').textContent=`Apenas ${ok} ativo(s) carregados. Verifique a conexão.`;
-    return;
+// ── Monta a aplicação com dados já disponíveis ───────────────
+function bootApp(map) {
+  // Enriquecer map com vault para tickers do explorador
+  const _vRaw=JSON.parse(localStorage.getItem(VAULT_KEY)||'{}');
+  for(const ticker of Object.keys(KNOWN)){
+    if(!map[ticker]&&_vRaw[ticker]) map[ticker]=_vRaw[ticker];
   }
 
   window.D={
@@ -1847,17 +1836,6 @@ async function init() {
     unf7DY:   groupDY(map,UNF7_T,TY),
   };
 
-  // ── Enriquecer map com vault (sem rede, instantâneo) ─────
-  const _vMeta=vaultGetMeta();
-  if(_vMeta){
-    const _vRaw=JSON.parse(localStorage.getItem(VAULT_KEY)||'{}');
-    let enriched=0;
-    for(const ticker of Object.keys(KNOWN)){
-      if(!map[ticker]&&_vRaw[ticker]){map[ticker]=_vRaw[ticker];enriched++;}
-    }
-    if(enriched) console.log(`[vault] +${enriched} tickers do vault offline`);
-    window.D.map=map;
-  }
   window.addEventListener('online',  updateVaultStatus);
   window.addEventListener('offline', updateVaultStatus);
   updateVaultStatus();
@@ -1877,7 +1855,6 @@ async function init() {
   document.getElementById('loadingOv').style.display='none';
   document.getElementById('app').style.display='block';
 
-  // Period buttons Tab 1
   document.querySelectorAll('.pbtn[data-p]').forEach(b=>{
     b.addEventListener('click',()=>{
       document.querySelectorAll('.pbtn[data-p]').forEach(x=>x.classList.remove('active'));
@@ -1887,19 +1864,72 @@ async function init() {
     });
   });
 
-  // Tema salvo
   const savedTheme=localStorage.getItem('b3_theme');
   if(savedTheme==='light') setTheme('light');
 
-  // PWA Service Worker
   if('serviceWorker' in navigator){
-    navigator.serviceWorker.register('sw.js').catch(e=>console.warn('SW registration:',e));
+    navigator.serviceWorker.register('sw.js').catch(e=>console.warn('SW:',e));
+  }
+}
+
+// ── Atualiza tickers stale em background sem bloquear UI ─────
+async function _bgRefresh(map) {
+  for(const t of ALL_T){
+    if(cacheGet(t)) continue; // ainda fresco, pula
+    await new Promise(r=>setTimeout(r,300)); // espaça as requisições
+    try{
+      const raw=await fetchYF(t);
+      const parsed=parseTicker(raw);
+      cacheSet(t,parsed);
+      map[t]=parsed;
+      vaultSave({[t]:parsed});
+    }catch(e){/* silent — offline ou rate limit */}
+  }
+}
+
+async function init() {
+  // ── 1. Caminho rápido: todos os tickers no cache ou vault? ──
+  const map={};
+  let allInstant=true;
+  for(const t of ALL_T){
+    const d=cacheGet(t)??cacheGetStale(t)??vaultGet(t);
+    if(d){ map[t]=d; } else { allInstant=false; break; }
   }
 
-  // Aviso de cache utilizado
-  const fromCache=ALL_T.filter(t=>cacheGet(t)!==null).length; // já limpo pois loadTicker carregou
-  // (o cacheGet acima verifica após a carga — se todos vieram da rede, from cache = 0)
-  console.log(`✅ ${ok}/${totalN} ativos carregados — Comparador B3 pronto.`);
+  if(allInstant){
+    // Renderiza imediatamente — sem loading screen
+    bootApp(map);
+    // Atualiza dados vencidos em segundo plano
+    _bgRefresh(map);
+    console.log('⚡ Carga instantânea do cache — Comparador B3 pronto.');
+    return;
+  }
+
+  // ── 2. Primeiro acesso: loading screen + fetch da rede ──────
+  document.getElementById('loadingOv').style.display='flex';
+  document.getElementById('app').style.display='none';
+  document.getElementById('ptxt').textContent=`0 de ${totalN} ativos`;
+
+  await Promise.all(ALL_T.map(async t=>{
+    try{map[t]=await loadTicker(t);progress(t,true);}
+    catch(e){console.warn(t,e);map[t]=null;progress(t,false);}
+  }));
+
+  const ok=Object.values(map).filter(Boolean).length;
+  if(ok<4){
+    document.getElementById('loadingOv').style.display='none';
+    document.getElementById('errorOv').style.display='flex';
+    document.getElementById('eMsg').textContent=`Apenas ${ok} ativo(s) carregados. Verifique a conexão.`;
+    return;
+  }
+
+  // Auto-salva vault para próximas visitas serem instantâneas
+  const vd={};
+  for(const [t,d] of Object.entries(map)) if(d) vd[t]=d;
+  vaultSave(vd);
+
+  bootApp(map);
+  console.log(`✅ ${ok}/${totalN} ativos carregados — vault salvo automaticamente.`);
 }
 
 init();
