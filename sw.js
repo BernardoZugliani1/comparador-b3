@@ -1,9 +1,9 @@
 /* ──────────────────────────────────────────────────────────
-   Service Worker — Comparador B3
-   Cache-first para assets estáticos; dados do Yahoo Finance
-   são cacheados via localStorage em app.js (TTL 24h).
+   Service Worker — Renda Passiva B3
+   Cache-first para assets estáticos.
+   data.js (bundle estático) é cacheado se existir.
 ────────────────────────────────────────────────────────── */
-const CACHE_NAME = 'comparador-b3-v5';
+const CACHE_NAME = 'comparador-b3-v6';
 const STATIC_ASSETS = [
   'index.html',
   'style.css',
@@ -14,9 +14,11 @@ const STATIC_ASSETS = [
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(STATIC_ASSETS).catch(() => {}))
-      .then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then(cache =>
+      cache.addAll(STATIC_ASSETS)
+        .catch(() => {})
+        .then(() => fetch('data.js').then(r => r.ok ? cache.put('data.js', r) : null).catch(() => {}))
+    ).then(() => self.skipWaiting())
   );
 });
 

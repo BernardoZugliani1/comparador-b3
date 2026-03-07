@@ -1878,6 +1878,104 @@ function bootApp(map) {
   }
 }
 
+// ════════════════════════════════════════════════════════════
+//  BUNDLE ESTÁTICO (data.js)
+// ════════════════════════════════════════════════════════════
+let DATA_ABORT = false;
+
+function showDataModal()  { document.getElementById('dataModal').style.display='flex'; }
+function closeDataModal() { DATA_ABORT=true; document.getElementById('dataModal').style.display='none'; }
+
+async function generateStaticBundle() {
+  // Fetch de todos os tickers de ALL_T + tickers do explorador em KNOWN
+  const tickers = [...new Set([...ALL_T, ...Object.keys(KNOWN)])];
+  const total   = tickers.length;
+  DATA_ABORT    = false;
+
+  const fill   = document.getElementById('dataFill');
+  const pct    = document.getElementById('dataPct');
+  const stxt   = document.getElementById('dataStatusTxt');
+  const log    = document.getElementById('dataLog');
+  const genBtn = document.getElementById('dataGenBtn');
+  const canBtn = document.getElementById('dataCancelBtn');
+
+  genBtn.disabled=true; canBtn.disabled=false; log.innerHTML='';
+
+  const result = {};
+  let done=0, ok=0, fail=0;
+
+  function tick(t, success) {
+    done++; if(success) ok++; else fail++;
+    const p = Math.round(done/total*100);
+    fill.style.width = p+'%'; pct.textContent = p+'%';
+    stxt.textContent = `${done}/${total} — ${ok} ok, ${fail} erro(s)`;
+    const li = document.createElement('div');
+    li.className = 'vault-log-item '+(success?'ok':'fail');
+    li.textContent = (success?'✓ ':'✗ ')+t;
+    log.appendChild(li); log.scrollTop = log.scrollHeight;
+  }
+
+  for (let i=0; i<tickers.length; i++) {
+    if (DATA_ABORT) { stxt.textContent=`Cancelado. ${ok} tickers salvos.`; break; }
+    const t = tickers[i];
+    try {
+      // Prefer fresh cache, then fetch
+      let data = cacheGet(t);
+      if (!data) {
+        const raw = await fetchYF(t);
+        data = parseTicker(raw);
+        cacheSet(t, data);
+      }
+      result[t] = data;
+      tick(t, true);
+    } catch(e) {
+      // Fallback: stale cache or vault
+      const fb = cacheGetStale(t) || vaultGet(t);
+      if (fb) { result[t]=fb; tick(t, true); }
+      else     { tick(t, false); }
+    }
+    if (i < tickers.length-1 && !DATA_ABORT)
+      await new Promise(r => setTimeout(r, 180));
+  }
+
+  genBtn.disabled=false; canBtn.disabled=true; DATA_ABORT=false;
+
+  if (ok === 0) { stxt.textContent='Nenhum dado obtido. Verifique a conexão.'; return; }
+
+  const now  = new Date();
+  const meta = {
+    ts:        now.getTime(),
+    generated: now.toLocaleDateString('pt-BR'),
+    tickers:   Object.keys(result),
+    count:     Object.keys(result).length,
+  };
+
+  const content =
+`/* ──────────────────────────────────────────────────
+   Renda Passiva B3 — Static Data Bundle
+   Gerado em: ${meta.generated}
+   Tickers: ${meta.count} (${meta.tickers.slice(0,5).join(', ')}...)
+   Cobre: ${TY[0]}–${LAST_Y}
+   Para atualizar: abra o site com internet e gere novamente.
+────────────────────────────────────────────────── */
+const STATIC_DATA = ${JSON.stringify(result)};
+const STATIC_DATA_META = ${JSON.stringify(meta)};
+`;
+
+  const blob = new Blob([content], {type:'text/javascript;charset=utf-8'});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = 'data.js';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  stxt.textContent = `✅ data.js gerado com ${ok} tickers (${meta.generated}). Adicione ao projeto e faça deploy.`;
+  showToast(`💾 data.js baixado — ${ok} tickers`);
+}
+
 // ── Atualiza tickers stale em background sem bloquear UI ─────
 async function _bgRefresh(map) {
   for(const t of ALL_T){
@@ -1894,6 +1992,16 @@ async function _bgRefresh(map) {
 }
 
 async function init() {
+  // ── 0. Bundle estático (data.js) — prioridade máxima ────────
+  if (typeof STATIC_DATA !== 'undefined' && STATIC_DATA) {
+    const meta = typeof STATIC_DATA_META !== 'undefined' ? STATIC_DATA_META : null;
+    console.log(`⚡ [data.js] Bundle estático — ${meta?.generated||'data desconhecida'} · ${Object.keys(STATIC_DATA).length} tickers`);
+    // Enriquece com KNOWN/explorador via vault, mas usa bundle para ALL_T
+    const map = {...STATIC_DATA};
+    bootApp(map);
+    return;
+  }
+
   // ── 1. Caminho rápido: todos os tickers no cache ou vault? ──
   const map={};
   let allInstant=true;

@@ -47,6 +47,7 @@
     <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="Alternar tema">🌙</button>
     <h1>Renda Passiva B3</h1>
     <p>Compare <strong>Ações de Dividendos</strong>, <strong>FIIs de Tijolo</strong>, <strong>ETFs de Acúmulo</strong> e <strong>Renda Fixa</strong> — descubra a melhor estratégia de renda passiva.</p>
+    <button class="vault-btn" id="staticDataBtn" onclick="showDataModal()" title="Gerar arquivo data.js com dados estáticos" style="right:220px">💾 Dados Estáticos</button>
     <button class="vault-btn" onclick="showVaultModal()" title="Gerar vault offline com todos os tickers">📦 Vault Offline</button>
     <div id="offlineBanner" class="offline-banner" style="display:none">
       <span class="offline-dot"></span>
@@ -488,6 +489,40 @@
 
 </div><!-- /wrap -->
 
+<!-- DATA MODAL (gerar data.js estático) -->
+<div id="dataModal" class="vault-modal-overlay" style="display:none" onclick="if(event.target===this)closeDataModal()">
+  <div class="vault-modal">
+    <div class="vault-modal-header">
+      <div>
+        <div class="vault-modal-title">💾 Dados Estáticos</div>
+        <div class="vault-modal-sub" id="dataModalSub">Gera um arquivo <code>data.js</code> com todos os dados históricos embutidos.</div>
+      </div>
+      <button class="vault-close-btn" onclick="closeDataModal()">✕</button>
+    </div>
+    <p class="vault-desc">
+      Baixa os dados do Yahoo Finance <strong>uma única vez</strong> e gera um arquivo <code>data.js</code>
+      para adicionar ao projeto. Após isso, o site carrega <strong>instantaneamente e sem internet</strong>,
+      com dados fixos até <strong>2025</strong>.
+    </p>
+    <div class="vault-desc" style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.25);border-radius:10px;padding:12px 16px;margin-top:-8px">
+      <strong style="color:var(--amber)">Como usar:</strong> Clique em "Gerar", aguarde o download de <code>data.js</code>,
+      coloque o arquivo na pasta do projeto e faça um novo deploy (git push).
+    </div>
+    <div class="vault-progress-wrap">
+      <div class="vault-ptrack"><div class="vault-pfill" id="dataFill"></div></div>
+      <div class="vault-pmeta">
+        <span id="dataStatusTxt">Pronto para gerar.</span>
+        <span id="dataPct">0%</span>
+      </div>
+    </div>
+    <div class="vault-log" id="dataLog"></div>
+    <div class="vault-actions">
+      <button class="btn-primary"   id="dataGenBtn"    onclick="generateStaticBundle()">▶ Gerar data.js</button>
+      <button class="btn-secondary" id="dataCancelBtn" onclick="DATA_ABORT=true" disabled>⏹ Cancelar</button>
+    </div>
+  </div>
+</div>
+
 <!-- VAULT MODAL -->
 <div id="vaultModal" class="vault-modal-overlay" style="display:none" onclick="if(event.target===this)closeVaultModal()">
   <div class="vault-modal">
@@ -498,7 +533,7 @@
       </div>
       <button class="vault-close-btn" onclick="closeVaultModal()">✕</button>
     </div>
-    <p class="vault-desc">Baixa e armazena dados de todos os <strong>135 tickers</strong> no seu dispositivo. Após gerado, o app funciona completamente offline — incluindo o <strong>Screener</strong>.</p>
+    <p class="vault-desc">Baixa e armazena dados de todos os <strong>tickers</strong> no seu dispositivo. Após gerado, o app funciona completamente offline — incluindo o <strong>Screener</strong>.</p>
     <div class="vault-progress-wrap">
       <div class="vault-ptrack"><div class="vault-pfill" id="vaultFill"></div></div>
       <div class="vault-pmeta">
@@ -514,6 +549,7 @@
   </div>
 </div>
 
+<script src="data.js" onerror="console.log('[data.js] não encontrado — modo online ativo')"></script>
 <script src="app.js"></script>
 </body>
 </html>
